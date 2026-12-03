@@ -23,7 +23,7 @@ proyecto (*Llamada* y *Clasificación*).
 
 ## Cómo correrlo
 
-Requisitos: el repositorio completo (la app usa `clasificador/`), Python 3.10–3.12, `ffmpeg` y unos 1,5 GB libres. Con [uv](https://docs.astral.sh/uv/):
+Requisitos: el repositorio completo (la app usa `clasificador/`), Python 3.10–3.12, `ffmpeg` y unos 2 GB libres. Con [uv](https://docs.astral.sh/uv/):
 
 ```bash
 cd prototipo
@@ -56,12 +56,117 @@ Para la demostración: usen audífonos, para que el micrófono no capte la voz d
 hablen frases completas con una pausa al final. Si el salón tiene mucho ruido, el campo
 de texto de abajo hace lo mismo sin micrófono.
 
+## Llamadas reales del celular (Bluetooth)
+
+El PC hace de manos libres, como el de un carro: Rita ve la llamada, la contesta y conversa
+por ella. No hay que desviar llamadas ni pagar telefonía, el audio no pasa por ningún
+servicio externo y solo se contestan los números desconocidos.
+
+Requisitos: Linux con Bluetooth, PipeWire 1.4 o superior y WirePlumber (Debian 13, Fedora 42
+o posteriores). No hay que instalar nada más. Para saber si el PC sirve:
+
+```bash
+busctl --user tree org.pipewire.Telephony
+```
+
+**Primera vez**
+
+1. Emparejen el celular con el PC desde los ajustes de Bluetooth del sistema.
+2. En el celular, en los ajustes de ese Bluetooth, dejen activo **Llamadas** y quiten
+   **Audio multimedia**. Si aceptan compartir contactos, no importa: Rita no los descarga.
+3. Opcional: copien `contactos.ejemplo.txt` como `contactos.txt` (queda fuera de git) con los
+   números que Rita no debe contestar. Los que el celular ya identifica con un nombre tampoco
+   los contesta.
+
+**Cada vez**
+
+```bash
+RITA_TELEFONIA=1 .venv/bin/uvicorn rita.servidor:app --port 8000
+```
+
+La página de llamada muestra «Esperando llamadas desconocidas». Cuando entra una, Rita deja
+timbrar 4 s por si quieren contestar ustedes; si no, contesta, y la conversación se ve en
+vivo con un botón para colgar. Al final queda clasificada en el panel con el número real.
+Para la demostración, `RITA_ESCUCHAR=1` hace que los dos lados suenen en los parlantes
+(prueben antes que no se oiga doble ni haga eco).
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `RITA_TELEFONIA` | (apagada) | `1` para contestar el celular |
+| `RITA_ESPERA` | `4` | Segundos que deja timbrar |
+| `RITA_SILENCIO` | `0.8` | Segundos de silencio para dar por terminada una frase |
+| `RITA_ESCUCHAR` | `0` | `1` para oír la llamada en los parlantes |
+| `RITA_GRABAR` | `0` | `1` guarda el audio de cada frase en `grabaciones/` (Rita lo avisa en el saludo) |
+| `RITA_CONTACTOS` | `contactos.txt` | Archivo de números conocidos |
+
+**Qué tener en cuenta**
+
+- Mientras el celular esté conectado, también las llamadas que ustedes contesten pueden sonar
+  por el PC. Usen un celular secundario para probar.
+- El celular debe estar cerca del PC. No cubre llamadas de WhatsApp.
+- Rita no contesta si ya hay otra llamada, y cuelga si no logra aislar el audio, para que
+  quien llama no oiga el micrófono de la sala. Entre contestar y aislarlo puede pasar una
+  fracción de segundo.
+- Rita no oye mientras habla o piensa: no se le puede interrumpir.
+- Corta a los 3 minutos, o si nadie habla.
+
+**Transcripción por teléfono.** Se midió con 60 frases cortas de prueba (dos voces sintéticas), como
+«Con Lina» o «Entrevista con la jefe», y audio de teléfono simulado. El error de palabras:
+
+| | Antes: `base` | Ahora: `small`, 15 s, con contexto |
+|---|---|---|
+| Banda ancha, poco ruido | 31 % | 21 % |
+| Banda angosta, mucho ruido | 53 % | 27 % |
+| Tiempo por frase | 0,68 s | 0,87 s |
+
+El contexto de esta medición no tenía nombres de la prueba. El que usa la app agrega nombres y entidades
+comunes: con nombres de la lista acierta 14 de 20 en vez de 11, y con los demás queda igual (10 de 20).
+Son voces sintéticas: para medir con llamadas reales, usen `RITA_GRABAR=1` con el
+consentimiento de quien llama y llenen la última columna de `frases.tsv` con lo que se dijo.
+
+Con las primeras llamadas reales aparecieron otros dos problemas. El Bluetooth a veces mete
+silencios de 50–80 ms en mitad de la voz, que `quitar_cortes` quita (la llamada guarda cuántos
+hubo en `cortes_audio`). Y la voz llega en banda angosta (hasta unos 3,5 kHz), que es lo que
+Whisper peor entiende: si no está seguro del motivo (confianza menor que −0,6), Rita pide
+repetirlo una vez. Esa confianza no siempre avisa: también hay errores con −0,35.
+
+**Revisión al colgar.** Whisper large-v3-turbo se equivoca menos, pero es muy lento para
+conversar, así que se usa al colgar, en segundo plano: vuelve a transcribir cada frase y
+corrige la transcripción, los datos y la clasificación. El panel muestra lo que Rita había
+entendido en vivo. En las mismas 60 frases, con banda angosta y mucho ruido:
+
+| | `small` (en vivo) | turbo (al colgar) |
+|---|---|---|
+| Error de palabras | 27 % | 19 % |
+| Frases exactas | 26 de 60 | 33 de 60 |
+| Tiempo por frase | 0,9 s | ≈ 4 s |
+
+```bash
+.venv/bin/python descargar_modelos.py --revision   # 814 MB; sin esto, no se revisa
+```
+
+El audio de la llamada queda en memoria hasta que termina la revisión y no se guarda en disco.
+La revisión espera si hay otra llamada y usa unos 1,5 GB de memoria mientras corre. Con el
+agente LLM se corrigen la transcripción y la clasificación, pero no los datos.
+
+**Probar sin celular.** Simula el celular en D-Bus y el audio en PipeWire (8 kHz, con ruido):
+
+```bash
+.venv/bin/python pruebas/probar_telefonia.py
+```
+
+Cubre una estafa completa, dos contactos conocidos, el usuario que contesta primero, quien
+llama que cuelga a la mitad con número oculto y la llamada silenciosa. Necesita
+`python3-dbus` y `python3-gi` del sistema.
+
 ## Configuración (variables de entorno)
 
 | Variable | Por defecto | Para qué |
 |---|---|---|
+| `RITA_BD` | `rita.db` | Otro archivo de base de datos |
 | `RITA_USUARIO` | `Angel` | Nombre del usuario al que Rita representa |
-| `WHISPER_MODEL` | `base` | `small` entiende mejor, pero tarda ~2 s más por frase en CPU |
+| `RITA_REVISION` | `modelos/whisper/large-v3-turbo-int8` | Modelo que revisa al colgar; `0` la apaga |
+| `WHISPER_MODEL` | `small` | `base` es ~0,2 s más rápido, pero se equivoca más o menos el doble |
 | `PIPER_VOICE` | `es_MX-claude-high` | Otra voz de Piper (hay que descargarla con `descargar_modelos.py`) |
 | `LLM_API_KEY` | (vacía) | Si se define, usa el agente LLM en vez del formulario |
 | `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | Cualquier API compatible con OpenAI |
@@ -74,7 +179,7 @@ formulario, así que la llamada no se cae.
 
 | Paso | Tiempo |
 |---|---|
-| Voz a texto (Whisper base, frase de ~5 s) | 0,9–1,0 s |
+| Voz a texto (Whisper small con ventana de 15 s, frase corta) | 0,8–1,0 s |
 | Agente formulario | < 1 ms |
 | Texto a voz (Piper) | 0,05–0,6 s |
 | **Total desde que quien llama termina de hablar** | **≈ 1,0–1,6 s** más ~0,9 s que espera el detector de voz para confirmar el silencio |
@@ -82,13 +187,15 @@ formulario, así que la llamada no se cae.
 ## Qué es de juguete y qué falta
 
 - **El clasificador es provisional.** Usa los datos de [`clasificador/`](../clasificador/)
-  (114 guiones de entrenamiento y validación; los de prueba quedan fuera), pero todavía con
+  (172 guiones de entrenamiento y validación; los de prueba quedan fuera), pero todavía con
   la categoría del guion y no con las etiquetas del equipo. Cuando exista
   `etiquetas_finales.csv` o cambien los datos, se reentrena solo al arrancar (~30 s).
 - **Kev no está.** Necesita GPU; se prueba aparte en Colab o Kaggle y se conecta con una
   función que devuelva el mismo formato *Clasificación*.
 - **Las pistas son reglas** (expresiones regulares), no preguntas a Kev.
-- **No hay telefonía real** todavía (Twilio) ni voz clonada.
+- **La telefonía por Bluetooth** se probó con un celular simulado y con una llamada real. Con el simulado, quien llama espera ≈ 2,2–2,9 s entre que se calla y oye a Rita: más que la meta de
+  1,5 s.
+- **No hay voz clonada** (descartada por ahora).
 - **El detector de voz es simple** (energía con umbral adaptativo): con ruido de fondo
   fuerte puede cortar mal.
 
@@ -100,9 +207,13 @@ prototipo/
 │   ├── servidor.py          # API FastAPI y páginas
 │   ├── agente.py            # agente formulario y agente LLM
 │   ├── voz.py               # Whisper y Piper
+│   ├── sesion.py            # una llamada en curso, del navegador o del celular
+│   ├── telefonia.py         # vigila el celular, contesta y cuelga (D-Bus)
+│   ├── telefono_audio.py    # audio de la llamada y detector de voz (PipeWire, Silero)
 │   ├── clasificador.py      # carga el modelo de ../clasificador y agrega las pistas
 │   ├── datos_sinteticos.py  # guiones de juguete (solo para sembrar_demo.py)
 │   └── db.py                # SQLite
+├── pruebas/                 # telefonía con un celular simulado
 ├── web/                     # llamada.html, panel.html, estilos.css
 ├── descargar_modelos.py
 ├── sembrar_demo.py

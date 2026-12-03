@@ -10,26 +10,27 @@ import csv
 import io
 import os
 import time
-import uuid
 from collections import Counter
-from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import db, voz
-from .agente import AgenteFormulario, nuevo_agente
+from . import db, revision, voz
 from .clasificador import NOMBRES_PISTA, Clasificador
 from .datos_sinteticos import CATEGORIAS, NOMBRES_CATEGORIA
+from .sesion import Sesion, borrar_grabacion, hablar
+from .telefonia import Telefonia
 
 ESTATICO = Path(__file__).resolve().parent.parent / "web"
 USUARIO = os.environ.get("RITA_USUARIO", "Angel")
 
 app = FastAPI(title="Rita · prototipo")
 clasificador = Clasificador()
-sesiones: dict[str, dict] = {}
+sesiones: dict[str, Sesion] = {}
+telefonia: Telefonia | None = None
+revisor: revision.Revisor | None = None
 
 RIESGO = {"estafa": 3, "cobranza": 2, "comercial": 2, "encuesta": 1,
           "no_identificable": 1, "equivocada": 0, "legitima": 0,
@@ -37,19 +38,28 @@ RIESGO = {"estafa": 3, "cobranza": 2, "comercial": 2, "encuesta": 1,
           "revisar_estafa": 2, "revisar": 1}
 
 
+def _hay_llamada() -> bool:
+    # Una llamada del navegador sin turnos en 30 s quedó abandonada (cerraron la página).
+    return bool(telefonia and telefonia.sesion) or any(
+        time.time() - s.ultimo_turno < 30 for s in list(sesiones.values()))
+
+
 @app.on_event("startup")
 def _precargar() -> None:
+    global telefonia, revisor
     voz.precargar()
+    db.cerrar_revisiones_pendientes()
+    if revision.disponible():
+        revisor = revision.Revisor(clasificador, _hay_llamada)
+    if os.environ.get("RITA_TELEFONIA") == "1":
+        telefonia = Telefonia(clasificador, USUARIO, revisor=revisor)
+        telefonia.iniciar()
 
 
-def _ahora() -> str:
-    return datetime.now().isoformat(timespec="seconds")
-
-
-def _audio_b64(texto: str) -> tuple[str, int]:
-    t = time.perf_counter()
-    wav = voz.sintetizar(texto)
-    return base64.b64encode(wav).decode(), int((time.perf_counter() - t) * 1000)
+@app.on_event("shutdown")
+def _cerrar() -> None:
+    if telefonia:
+        telefonia.detener()  # cuelga y quita los dispositivos de audio virtuales
 
 
 # ---------- Llamada en curso ----------
@@ -58,67 +68,27 @@ class NuevaLlamada(BaseModel):
     numero: str
 
 
+def _b64(wav: bytes) -> str:
+    return base64.b64encode(wav).decode()
+
+
 @app.post("/api/llamadas")
 def iniciar(datos: NuevaLlamada) -> dict:
-    agente = nuevo_agente(USUARIO)
-    llamada_id = uuid.uuid4().hex[:12]
-    saludo = agente.saludo()
-    sesiones[llamada_id] = {
-        "agente": agente,
-        "llamada": {
-            "id": llamada_id,
-            "numero": datos.numero.strip() or "desconocido",
-            "inicio": _ahora(),
-            "fin": None,
-            "turnos": [{"hablante": "rita", "texto": saludo, "t": 0.0}],
-            "datos": agente.datos,
-            "latencias_ms": [],
-            "agente": agente.tipo,
-        },
-        "t0": time.time(),
-    }
-    audio, tts_ms = _audio_b64(saludo)
-    return {"id": llamada_id, "respuesta": saludo, "audio": audio, "agente": agente.tipo,
+    s = Sesion(datos.numero, USUARIO)
+    sesiones[s.id] = s
+    audio, tts_ms = hablar(s.saludo)
+    return {"id": s.id, "respuesta": s.saludo, "audio": _b64(audio), "agente": s.agente.tipo,
             "tiempos_ms": {"tts": tts_ms}}
 
 
 @app.post("/api/llamadas/{llamada_id}/turno")
-async def turno(llamada_id: str, audio: UploadFile | None = File(None),
-                texto: str | None = Form(None)) -> dict:
+def turno(llamada_id: str, audio: UploadFile | None = File(None),
+          texto: str | None = Form(None)) -> dict:
     s = sesiones.get(llamada_id)
     if not s:
         raise HTTPException(404, "La llamada no existe o ya terminó")
-    agente: AgenteFormulario = s["agente"]
-    llamada = s["llamada"]
-
-    t = time.perf_counter()
-    if audio is not None:
-        texto = voz.transcribir(await audio.read())
-    texto = (texto or "").strip()
-    asr_ms = int((time.perf_counter() - t) * 1000)
-
-    t = time.perf_counter()
-    respuesta = agente.responder(texto)
-    agente_ms = int((time.perf_counter() - t) * 1000)
-
-    audio_b64, tts_ms = _audio_b64(respuesta)
-    total = asr_ms + agente_ms + tts_ms
-
-    momento = round(time.time() - s["t0"], 1)
-    llamada["turnos"].append({"hablante": "llamante", "texto": texto, "t": momento})
-    llamada["turnos"].append({"hablante": "rita", "texto": respuesta, "t": momento})
-    llamada["latencias_ms"].append(total)
-    llamada["datos"] = agente.datos
-
-    return {
-        "transcripcion": texto,
-        "respuesta": respuesta,
-        "audio": audio_b64,
-        "datos": agente.datos,
-        "terminar": agente.terminada,
-        "tiempos_ms": {"voz_a_texto": asr_ms, "agente": agente_ms, "texto_a_voz": tts_ms,
-                       "total": total},
-    }
+    r = s.turno(audio=audio.file.read() if audio is not None else None, texto=texto)
+    return {**r, "audio": _b64(r["audio"])}
 
 
 @app.post("/api/llamadas/{llamada_id}/colgar")
@@ -126,12 +96,21 @@ def colgar(llamada_id: str) -> dict:
     s = sesiones.pop(llamada_id, None)
     if not s:
         raise HTTPException(404, "La llamada no existe o ya terminó")
-    llamada = s["llamada"]
-    llamada["fin"] = _ahora()
-    texto = " ".join(t["texto"] for t in llamada["turnos"] if t["hablante"] == "llamante")
-    clasif = clasificador.clasificar(texto, llamada_id)
-    db.guardar(llamada, clasif)
-    return {"llamada": llamada, "clasificacion": clasif}
+    return s.cerrar(clasificador, revisor)
+
+
+# ---------- Teléfono ----------
+
+@app.get("/api/telefonia")
+def estado_telefonia() -> dict:
+    return telefonia.resumen() if telefonia else {"activa": False}
+
+
+@app.post("/api/telefonia/colgar")
+def colgar_telefono() -> dict:
+    if not telefonia or not telefonia.colgar():
+        raise HTTPException(409, "Rita no está en una llamada")
+    return {"ok": True}
 
 
 # ---------- Panel ----------
@@ -175,6 +154,7 @@ def corregir(llamada_id: str, c: Correccion) -> dict:
 def borrar(llamada_id: str) -> dict:
     if not db.borrar(llamada_id):
         raise HTTPException(404, "No existe")
+    borrar_grabacion(llamada_id)
     return {"ok": True}
 
 

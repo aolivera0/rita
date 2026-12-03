@@ -450,3 +450,9 @@ lotes.
 9. **Privacidad.** Se declara qué pasa si se usa una API externa para la voz o el agente.
 10. **Redacción.** Se corrige el cambio de sujeto en «El problema» y la frase unida con
     coma («además muchas de ellas…»).
+11. **Telefonía por Bluetooth.** El celular del usuario se conecta al PC como a un manos
+    libres y Rita contesta ahí mismo los números desconocidos. Reemplaza el desvío y Twilio:
+    es gratis, distingue los números conocidos y el audio no sale de la máquina. La prueba
+    gratuita de Twilio bloquea el audio en vivo. A cambio, el celular debe estar cerca del PC.
+    Ver [`prototipo/`](prototipo/#llamadas-reales-del-celular-bluetooth).
+12. **Voz clonada descartada** por ahora.

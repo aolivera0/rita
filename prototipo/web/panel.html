@@ -61,13 +61,31 @@ const FLECHA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 
 function idDelHash() { return decodeURIComponent(location.hash.slice(1)); }
 
-async function cargar() {
+// Mientras haya llamadas en revisión, la lista se vuelve a pedir; si nada cambió, no se toca
+// la pantalla, para no borrar lo que el usuario esté haciendo en el detalle.
+let espera = null, huella = '';
+function vigilarRevision() {
+  clearTimeout(espera);
+  if (!filas.some(f => f.llamada.revision?.estado === 'pendiente')) return;
+  espera = setTimeout(async () => {
+    try {
+      const nuevas = await (await fetch('/api/llamadas')).json();
+      if (estados(nuevas) !== huella) return cargar({ sinMover: true });
+    } catch (e) { /* se intenta de nuevo */ }
+    vigilarRevision();
+  }, 2000);
+}
+const estados = fs => fs.map(f => f.llamada.id + (f.llamada.revision?.estado || '')).join();
+
+async function cargar({ sinMover } = {}) {
   try {
     filas = await (await fetch('/api/llamadas')).json();
   } catch (e) {
     $('lista').innerHTML = '<p class="error">No se pudieron cargar las llamadas. Revisa que el servidor esté corriendo y recarga la página.</p>';
     return;
   }
+  huella = estados(filas);
+  vigilarRevision();
   $('vacio').classList.toggle('oculto', filas.length > 0);
   $('lista').innerHTML = filas.map(f => {
     const l = f.llamada, c = f.clasificacion, et = Veredicto.visible(c, f.etiqueta_usuario);
@@ -80,7 +98,7 @@ async function cargar() {
   document.querySelectorAll('.item').forEach(b => b.onclick = () => abrir(b.dataset.id));
 
   const pedido = idDelHash();
-  if (pedido && filas.some(f => f.llamada.id === pedido)) verDetalle(pedido);
+  if (pedido && filas.some(f => f.llamada.id === pedido)) verDetalle(pedido, { sinMover });
   else if (seleccion && (ancho.matches || document.body.classList.contains('con-detalle')) &&
            filas.some(f => f.llamada.id === seleccion)) verDetalle(seleccion, { sinMover: true });
   else if (ancho.matches && filas.length) verDetalle(filas[0].llamada.id, { sinMover: true });
@@ -103,11 +121,15 @@ function verDetalle(id, { sinMover } = {}) {
   });
   const l = f.llamada, c = f.clasificacion;
   const turnos = l.turnos.map(t =>
-    `<div class="burbuja ${t.hablante}">${esc(t.texto || '(silencio)')}<small>${t.hablante === 'rita' ? 'Rita' : 'Quien llama'} · ${t.t} s</small></div>`).join('');
+    `<div class="burbuja ${t.hablante}">${esc(t.texto || '(silencio)')}<small>${t.hablante === 'rita' ? 'Rita' : 'Quien llama'} · ${t.t} s${t.en_vivo !== undefined ? ` · En vivo entendió: «${esc(t.en_vivo || 'nada')}»` : ''}</small></div>`).join('');
   const opciones = ['', ...Object.keys(meta.categorias)].map(k =>
     `<option value="${k}" ${k === (f.etiqueta_usuario || '') ? 'selected' : ''}>${k ? esc(nombre(k)) : 'Sin corregir'}</option>`).join('');
-  const lat = l.latencias_ms.length ? [...l.latencias_ms].sort((a, b) => a - b) : null;
-  const med = lat ? (lat.length % 2 ? lat[(lat.length - 1) / 2] : (lat[lat.length / 2 - 1] + lat[lat.length / 2]) / 2) : null;
+  const mediana = xs => {
+    if (!xs || !xs.length) return null;
+    const o = [...xs].sort((a, b) => a - b), m = Math.floor(o.length / 2);
+    return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
+  };
+  const med = mediana(l.latencias_ms), tot = mediana(l.latencias_totales_ms);
   const dato = v => v && v !== '(no lo dijo)' ? `<dd>${esc(v)}</dd>` : `<dd class="vacio">${v ? 'No lo dijo' : '—'}</dd>`;
 
   $('detalle').innerHTML =
@@ -119,13 +141,13 @@ function verDetalle(id, { sinMover } = {}) {
        <dt>Nombre</dt>${dato(l.datos.nombre)}<dt>Entidad</dt>${dato(l.datos.entidad)}<dt>Motivo</dt>${dato(l.datos.motivo)}</dl></div>
      <div class="seccion"><h3>Pistas</h3>${Veredicto.pistas(c, meta.pistas)}</div>
      <div class="seccion"><h3>Probabilidades del modelo</h3>${Veredicto.barras(c, meta.categorias)}</div>
-     <div class="seccion"><h3>Transcripción</h3><div class="chat">${turnos}</div></div>
+     <div class="seccion"><h3>Transcripción</h3>${Veredicto.revision(l)}<div class="chat">${turnos}</div></div>
      <div class="seccion"><h3>Corregir etiqueta</h3>
        <div class="fila"><div class="crece"><select id="corregir" aria-label="Etiqueta correcta">${opciones}</select></div>
          <button class="secundario" id="guardar">Guardar</button>
          <button class="peligro" id="borrar">Borrar registro</button></div></div>
      <div class="seccion"><h3>Detalles técnicos</h3>
-       <p class="pequeno suave" style="margin:0">Clasificador: ${esc(c.modelo)} · Agente: ${esc(l.agente || 'formulario')}${med !== null ? ` · Latencia mediana: ${(med / 1000).toFixed(2)} s` : ''}<br>
+       <p class="pequeno suave" style="margin:0">Clasificador: ${esc(c.modelo)} · Agente: ${esc(l.agente || 'formulario')}${med !== null ? ` · Latencia mediana del servidor: ${(med / 1000).toFixed(2)} s` : ''}${l.canal === 'telefono' ? ' · Llamada real del celular' : ''}${tot !== null ? ` · Espera de quien llama: ${(tot / 1000).toFixed(2)} s` : ''}<br>
        Las pistas son indicios, no una explicación completa de la decisión.</p></div>`;
 
   $('volver').onclick = () => { location.hash = ''; };
