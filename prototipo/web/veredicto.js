@@ -37,6 +37,16 @@ const Veredicto = (() => {
     return frase[0].toUpperCase() + frase.slice(1) + '.';
   }
 
+  /** Aviso de la segunda transcripción, la que se hace al colgar. */
+  function revision(l) {
+    const r = l.revision;
+    if (!r) return '';
+    if (r.estado === 'pendiente') return '<p class="aviso" role="status">Revisando la transcripción con un modelo más preciso. El resultado puede cambiar.</p>';
+    if (r.estado === 'fallo') return '<p class="pequeno suave">No se pudo revisar la transcripción: queda lo que Rita entendió en vivo.</p>';
+    return `<p class="pequeno suave">Transcripción revisada al colgar con ${esc(r.modelo)}: ${
+      r.cambios === 0 ? 'sin cambios' : r.cambios === 1 ? '1 frase corregida' : r.cambios + ' frases corregidas'}.</p>`;
+  }
+
   /** Bloque principal: qué tipo de llamada fue y por qué. */
   function bloque(c, { datos, corregida, nombres } = {}) {
     const etiqueta = corregida || c.etiqueta;
@@ -73,5 +83,5 @@ const Veredicto = (() => {
     return c.revisar ? (c.etiqueta === 'estafa' ? 'revisar_estafa' : 'revisar') : c.etiqueta;
   }
 
-  return { bloque, visible, pistas, barras, esc, TITULOS };
+  return { bloque, revision, visible, pistas, barras, esc, TITULOS };
 })();

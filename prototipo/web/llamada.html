@@ -13,6 +13,15 @@
   <nav><a href="/" class="activo">Llamada</a><a href="/panel">Panel</a></nav>
 </header>
 <main>
+  <section class="tarjeta oculto" id="telefono" style="margin-bottom:16px">
+    <h2>Teléfono</h2>
+    <div class="fila" style="align-items:center;justify-content:space-between">
+      <div class="estado" aria-live="polite" style="margin:0"><div class="punto" id="tel-punto"></div><span id="tel-estado"></span></div>
+      <button id="tel-colgar" class="peligro oculto" type="button">Colgar</button>
+      <a id="tel-ultima" class="boton oculto">Ver la última llamada</a>
+    </div>
+    <div class="chat oculto" id="tel-chat" role="log" aria-live="polite" aria-label="Llamada del celular"></div>
+  </section>
   <div class="rejilla">
     <section class="tarjeta">
       <h2>Llamada de prueba</h2>
@@ -334,14 +343,35 @@ async function colgar(quien = 'usuario') {
   mostrarResultado(d, id);
 }
 
-function mostrarResultado(d, id) {
+function pintarResultado(d, id) {
   const c = d.clasificacion;
-  const r = $('resultado');
-  r.innerHTML =
+  $('resultado').innerHTML =
+    Veredicto.revision(d.llamada) +
     Veredicto.bloque(c, { datos: d.llamada.datos, nombres: meta.categorias }) +
     `<div class="seccion"><h3>Pistas</h3>${Veredicto.pistas(c, meta.pistas)}</div>` +
     `<div class="seccion"><h3>Probabilidades del modelo</h3>${Veredicto.barras(c, meta.categorias)}</div>` +
     `<p style="margin:14px 0 0"><a class="boton" href="/panel#${encodeURIComponent(id)}">Ver esta llamada en el panel</a></p>`;
+}
+
+// La transcripción se revisa al colgar: cuando termina, se actualiza el resultado.
+function esperarRevision(d, id) {
+  if (d.llamada.revision?.estado !== 'pendiente') return;
+  setTimeout(async () => {
+    if (estado.id || $('resultado').dataset.id !== id) return;
+    let nueva = d;
+    try { nueva = await pedir('/api/llamadas/' + id); } catch (e) { if (e.status === 404) return; }
+    if (nueva.llamada.revision?.estado !== 'pendiente') {
+      pintarResultado(nueva, id);
+      mostrarDatos(nueva.llamada.datos);
+    } else esperarRevision(nueva, id);
+  }, 2000);
+}
+
+function mostrarResultado(d, id) {
+  const r = $('resultado');
+  r.dataset.id = id;
+  pintarResultado(d, id);
+  esperarRevision(d, id);
   r.classList.remove('oculto', 'aparece');
   void r.offsetWidth;
   r.classList.add('aparece');
@@ -350,6 +380,50 @@ function mostrarResultado(d, id) {
   window.scrollTo({ top: r.getBoundingClientRect().top + window.scrollY - 16, behavior: 'auto' });
   r.focus({ preventScroll: true });
 }
+
+// ---------- Llamadas del celular ----------
+const TEL = {
+  iniciando: ['Preparando el teléfono…', 'procesando'],
+  sin_servicio: ['No hay servicio de telefonía por Bluetooth en este PC', ''],
+  sin_celular: ['Conecta el celular por Bluetooth', ''],
+  esperando: ['Esperando llamadas desconocidas', 'escuchando'],
+  timbrando: ['Timbrando', 'procesando'],
+  en_llamada: ['Contestando', 'procesando'],
+  hablando: ['Rita está hablando', 'hablando'],
+  escuchando: ['Escuchando', 'escuchando'],
+  pensando: ['Rita está pensando…', 'procesando'],
+  clasificando: ['Clasificando la llamada…', 'procesando'],
+};
+let telTurnos = '';
+async function vigilarTelefono() {
+  let t;
+  try { t = await pedir('/api/telefonia'); } catch (e) {
+    $('tel-estado').textContent = 'Sin conexión con el servidor';
+    $('tel-punto').className = 'punto';
+    return setTimeout(vigilarTelefono, 3000);
+  }
+  if (!t.activa) return;
+  $('telefono').classList.remove('oculto');
+  const [texto, clase] = TEL[t.situacion] || [t.situacion, ''];
+  const extra = t.situacion === 'timbrando' ? t.detalle : t.llamada ? t.llamada.numero : t.detalle;
+  $('tel-estado').textContent = texto + (extra ? ' · ' + extra : '');
+  $('tel-punto').className = 'punto ' + clase;
+  $('tel-colgar').classList.toggle('oculto', !t.llamada);
+  $('tel-ultima').classList.toggle('oculto', !!t.llamada || !t.ultima);
+  if (t.ultima) $('tel-ultima').href = '/panel#' + encodeURIComponent(t.ultima);
+  const huella = t.llamada ? t.llamada.id + t.llamada.turnos.length : '';
+  if (huella && huella !== telTurnos) {
+    telTurnos = huella;
+    const chat = $('tel-chat');
+    chat.classList.remove('oculto');
+    chat.innerHTML = t.llamada.turnos.map(x =>
+      `<div class="burbuja ${x.hablante}">${Veredicto.esc(x.texto || '(silencio)')}</div>`).join('');
+    chat.scrollTop = chat.scrollHeight;
+  }
+  setTimeout(vigilarTelefono, t.llamada ? 600 : 1500);
+}
+$('tel-colgar').onclick = () => pedir('/api/telefonia/colgar', { method: 'POST' }).catch(() => {});
+vigilarTelefono();
 
 $('llamar').onclick = llamar;
 $('colgar').onclick = () => colgar('usuario');

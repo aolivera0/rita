@@ -66,6 +66,36 @@ def _limpiar(texto: str) -> str:
     return texto.strip(" .,¿?¡!")
 
 
+# Respuestas a «¿con quién hablo?»: «con Lina», «habla Lina», «sí, con Lina, buenas tardes».
+_SALUDO = (r"(?:hola|al[oó]|s[ií]|s[ií] señora?|eh+|mire|bueno|claro|buenas|buen d[ií]a|buenos d[ií]as|"
+           r"buenas tardes|buenas noches|mucho gusto|con mucho gusto|c[oó]mo (?:est[aá]s?|le va)|"
+           r"qu[eé] tal|señora?|señorita|rita)")
+RE_SALUDO_INICIO = re.compile(rf"(?i)^(?:{_SALUDO}\b[\s,.;:¿?¡!]*)+")
+RE_SALUDO_FIN = re.compile(rf"(?i)(?:[\s,.;:¿?¡!]+{_SALUDO})+[\s.,;:¿?¡!]*$")
+RE_PRESENTA = re.compile(
+    r"(?i)^(?:(?:usted |t[uú] )?(?:le |te )?(?:habla|hablas|hablando|llama|saluda)(?: con)?|con|soy|"
+    r"me llamo|mi nombre es|es|a nombre de|de parte de)\s+(?:el |la )?"
+    r"(?:(?:señor|señora|señorita|don|doña|doctor|doctora|ingeniero|ingeniera|agente)\s+)?"
+)
+RE_NO_ES_NOMBRE = re.compile(
+    r"\b(yo|nadie|alguien|aqui|quien|que|como|cual|donde|por|para|porque|usted|me|te|le|lo|no|escucha|oye|hablo|necesito|quiero|"
+    r"empresa|banco|llamada|tarde|tardes|dia|dias)\b"
+)
+
+
+def extraer_nombre(texto: str) -> str | None:
+    """El nombre en una respuesta corta a «¿con quién hablo?», o None si no parece un nombre."""
+    t = re.sub(r"^[\s.,;:…¿?¡!—-]+", "", texto)
+    t = RE_SALUDO_INICIO.sub("", t)
+    t = RE_PRESENTA.sub("", t)
+    t = RE_SALUDO_FIN.sub("", t)
+    t = re.split(r"[,.;:¿?¡!…]|\s+(?:de|del|desde)\s+(?=(?:la|el|los|las)\b)", t)[0].strip()
+    palabras = t.split()
+    if not 1 <= len(palabras) <= 4 or RE_NO_ES_NOMBRE.search(normalizar(t)) or re.search(r"\d", t):
+        return None
+    return " ".join(p if p.lower() in ("de", "del", "la") else p[:1].upper() + p[1:] for p in palabras)
+
+
 class AgenteFormulario:
     tipo = "formulario"
 
@@ -83,12 +113,37 @@ class AgenteFormulario:
                 f"Esta llamada se transcribe. {PREGUNTAS['nombre']}")
 
     def _extraer(self, texto: str) -> None:
-        if not self.datos["nombre"] and (m := RE_NOMBRE.search(texto)):
+        if (not self.datos["nombre"] and (m := RE_NOMBRE.search(texto))
+                and not RE_NO_ES_NOMBRE.search(normalizar(m.group(1)))):
             self.datos["nombre"] = m.group(1)
         if not self.datos["entidad"] and (m := RE_ENTIDAD.search(texto)):
             self.datos["entidad"] = m.group(1).strip()
         if not self.datos["motivo"] and (m := RE_MOTIVO.search(texto)):
             self.datos["motivo"] = m.group(1).strip()
+
+    def anotar(self, texto: str) -> None:
+        """Guarda los datos que traiga la respuesta a la última pregunta."""
+        self._extraer(texto)
+        p = self.preguntado
+        if p and not self.datos[p]:
+            limpio = _limpiar(texto)
+            palabras = len(limpio.split())
+            if p == "nombre" and (nombre := extraer_nombre(texto)):
+                self.datos[p] = nombre
+            elif p == "entidad" and 1 <= palabras <= 6 and not RE_NIEGA.search(normalizar(limpio)):
+                self.datos[p] = RE_ENTIDAD_CORTA.match(limpio).group(1)
+            elif p == "motivo" and palabras >= 1:
+                self.datos[p] = limpio
+            elif p == "entidad" and palabras > 6 and not self.datos["motivo"]:
+                # No dijo de dónde llama, pero siguió con su cuento.
+                self.datos["motivo"] = limpio
+            elif p == "nombre" and palabras > 6 and not self.datos["motivo"]:
+                # No dijo su nombre, pero sí habló de lo que quiere.
+                self.datos["motivo"] = limpio
+        # Si el motivo no llegó con frases como "lo llamo para", y el primer
+        # turno ya era largo, lo usamos como motivo.
+        if not self.datos["motivo"] and self.turnos == 1 and len(texto.split()) > 14:
+            self.datos["motivo"] = _limpiar(texto)
 
     def responder(self, texto: str) -> str:
         self.turnos += 1
@@ -105,27 +160,7 @@ class AgenteFormulario:
         else:
             if RE_PIDE_INFO.search(t):
                 previo = f"No puedo dar datos de {self.usuario}. "
-            self._extraer(texto)
-            p = self.preguntado
-            if p and not self.datos[p]:
-                limpio = _limpiar(texto)
-                palabras = len(limpio.split())
-                if p == "nombre" and 1 <= palabras <= 4:
-                    self.datos[p] = limpio
-                elif p == "entidad" and 1 <= palabras <= 6 and not RE_NIEGA.search(normalizar(limpio)):
-                    self.datos[p] = RE_ENTIDAD_CORTA.match(limpio).group(1)
-                elif p == "motivo" and palabras >= 1:
-                    self.datos[p] = limpio
-                elif p == "entidad" and palabras > 6 and not self.datos["motivo"]:
-                    # No dijo de dónde llama, pero siguió con su cuento.
-                    self.datos["motivo"] = limpio
-                elif p == "nombre" and palabras > 6 and not self.datos["motivo"]:
-                    # No dijo su nombre, pero sí habló de lo que quiere.
-                    self.datos["motivo"] = limpio
-            # Si el motivo no llegó con frases como "lo llamo para", y el primer
-            # turno ya era largo, lo usamos como motivo.
-            if not self.datos["motivo"] and self.turnos == 1 and len(texto.split()) > 14:
-                self.datos["motivo"] = _limpiar(texto)
+            self.anotar(texto)
 
         faltan = [c for c in CAMPOS if not self.datos[c]]
         if not faltan or self.turnos >= MAX_TURNOS:
@@ -155,6 +190,32 @@ class AgenteFormulario:
         self.preguntado = faltan[0]
         self.intentos[faltan[0]] += 1
         return previo + PREGUNTAS[faltan[0]]
+
+
+def datos_de(turnos: list[tuple[str, str | None, bool]]) -> dict:
+    """Los datos que el formulario sacaría de una llamada ya transcrita.
+
+    Cada turno es (lo que dijo quien llama, lo que Rita había preguntado, si se le pidió
+    repetir). Lo que se pidió repetir solo cuenta si la repetición no trajo el dato.
+    """
+    ag = AgenteFormulario()
+    repetidos = []
+    for texto, pregunta, pidio_repetir in turnos:
+        ag.turnos += 1
+        ag.preguntado = pregunta
+        t = normalizar(texto)
+        if not texto.strip() or RE_MANIPULA.search(t):
+            continue
+        if RE_DESPEDIDA.search(t) and ag.turnos <= 2 and not ag.datos["entidad"]:
+            break
+        if pidio_repetir:
+            repetidos.append((texto, pregunta))
+        else:
+            ag.anotar(texto)
+    for texto, pregunta in repetidos:
+        ag.preguntado = pregunta
+        ag.anotar(texto)
+    return ag.datos
 
 
 SISTEMA = """Eres Rita, la asistente automática que contesta las llamadas de números \

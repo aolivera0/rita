@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from pathlib import Path
 
-RUTA = Path(__file__).resolve().parent.parent / "rita.db"
+RUTA = Path(os.environ.get("RITA_BD") or Path(__file__).resolve().parent.parent / "rita.db")
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS llamadas (
@@ -36,6 +37,23 @@ def guardar(llamada: dict, clasificacion: dict) -> None:
              json.dumps(llamada, ensure_ascii=False),
              json.dumps(clasificacion, ensure_ascii=False)),
         )
+
+
+def actualizar(llamada: dict, clasificacion: dict) -> bool:
+    """Cambia una llamada que ya existe. Respeta la corrección del usuario y no revive una borrada."""
+    with conectar() as con:
+        cur = con.execute("UPDATE llamadas SET llamada = ?, clasificacion = ? WHERE id = ?",
+                          (json.dumps(llamada, ensure_ascii=False),
+                           json.dumps(clasificacion, ensure_ascii=False), llamada["id"]))
+    return cur.rowcount > 0
+
+
+def cerrar_revisiones_pendientes() -> None:
+    """Las que quedaron a medias al apagar el servidor: su audio ya no existe."""
+    for f in listar():
+        if (f["llamada"].get("revision") or {}).get("estado") == "pendiente":
+            f["llamada"]["revision"]["estado"] = "fallo"
+            actualizar(f["llamada"], f["clasificacion"])
 
 
 def _fila(f: sqlite3.Row) -> dict:

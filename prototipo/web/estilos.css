@@ -13,6 +13,7 @@
   }
 }
 * { box-sizing: border-box; }
+html { overflow-anchor: none; } /* que la conversación en vivo no empuje la página */
 body { margin: 0; background: var(--papel); color: var(--texto);
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
