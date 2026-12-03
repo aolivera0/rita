@@ -32,7 +32,9 @@ clasificador = Clasificador()
 sesiones: dict[str, dict] = {}
 
 RIESGO = {"estafa": 3, "cobranza": 2, "comercial": 2, "encuesta": 1,
-          "no_identificable": 1, "equivocada": 0, "legitima": 0}
+          "no_identificable": 1, "equivocada": 0, "legitima": 0,
+          # Sin confianza suficiente no se acusa a nadie: una posible estafa queda en medio.
+          "revisar_estafa": 2, "revisar": 1}
 
 
 @app.on_event("startup")
@@ -135,7 +137,12 @@ def colgar(llamada_id: str) -> dict:
 # ---------- Panel ----------
 
 def _etiqueta(fila: dict) -> str:
-    return fila["etiqueta_usuario"] or fila["clasificacion"]["etiqueta"]
+    if fila["etiqueta_usuario"]:
+        return fila["etiqueta_usuario"]
+    c = fila["clasificacion"]
+    if c.get("revisar"):
+        return "revisar_estafa" if c["etiqueta"] == "estafa" else "revisar"
+    return c["etiqueta"]
 
 
 @app.get("/api/llamadas")
@@ -216,6 +223,7 @@ def modelo() -> dict:
         "modelo": clasificador.nombre_modelo,
         "metricas": clasificador.metricas,
         "categorias": NOMBRES_CATEGORIA,
+        "por_revisar": {"revisar": "Por revisar", "revisar_estafa": "Posible estafa"},
         "pistas": NOMBRES_PISTA,
         "usuario": USUARIO,
     }
@@ -232,21 +240,26 @@ def clasificar(t: TextoLibre) -> dict:
 
 # ---------- Páginas ----------
 
+def _pagina(ruta: Path, **kw) -> FileResponse:
+    # Sin esto el navegador puede mezclar una página vieja con una API nueva.
+    return FileResponse(ruta, headers={"Cache-Control": "no-cache"}, **kw)
+
+
 @app.get("/")
 def pagina_llamada() -> FileResponse:
-    return FileResponse(ESTATICO / "llamada.html")
+    return _pagina(ESTATICO / "llamada.html")
 
 
 @app.get("/panel")
 def pagina_panel() -> FileResponse:
-    return FileResponse(ESTATICO / "panel.html")
+    return _pagina(ESTATICO / "panel.html")
 
 
 @app.get("/estilos.css")
 def estilos() -> FileResponse:
-    return FileResponse(ESTATICO / "estilos.css")
+    return _pagina(ESTATICO / "estilos.css")
 
 
 @app.get("/veredicto.js")
 def veredicto_js() -> FileResponse:
-    return FileResponse(ESTATICO / "veredicto.js", media_type="text/javascript")
+    return _pagina(ESTATICO / "veredicto.js", media_type="text/javascript")

@@ -30,7 +30,9 @@ const Veredicto = (() => {
 
   function razon(c) {
     const si = Object.entries(c.pistas).filter(([, v]) => v >= 0.5).map(([k]) => RAZONES[k] || k);
-    if (!si.length) return 'No dio ninguna de las señales de riesgo que revisamos.';
+    if (!si.length) return c.etiqueta === 'estafa'
+      ? 'Se parece a otras estafas, aunque no dio ninguna de las señales que revisamos.'
+      : 'No dio ninguna de las señales de riesgo que revisamos.';
     const frase = si.length === 1 ? si[0] : si.slice(0, -1).join(', ') + ' y ' + si[si.length - 1];
     return frase[0].toUpperCase() + frase.slice(1) + '.';
   }
@@ -38,13 +40,19 @@ const Veredicto = (() => {
   /** Bloque principal: qué tipo de llamada fue y por qué. */
   function bloque(c, { datos, corregida, nombres } = {}) {
     const etiqueta = corregida || c.etiqueta;
+    const revisar = !corregida && c.revisar;
+    const estafa = etiqueta === 'estafa';
+    const titulo = !revisar ? (TITULOS[etiqueta] || etiqueta) : estafa ? 'Posible estafa, sin confirmar' : 'Por revisar';
+    const tono = !revisar ? (TONO[etiqueta] || 'neutro') : estafa ? 'ambar' : 'neutro';
+    const detalle = !revisar ? razon(c)
+      : `Rita no está segura. Lo más parecido es «${(nombres || {})[etiqueta] || TITULOS[etiqueta] || etiqueta}»; revisa la transcripción.`;
     const quien = datos ? [datos.nombre, datos.entidad].filter(v => v && v !== '(no lo dijo)').join(', ') : '';
     const meta = corregida
       ? `Corregida por el usuario · el modelo dijo «${esc((nombres || {})[c.etiqueta] || c.etiqueta)}» con ${pct(c.confianza)} de confianza`
       : `Confianza del modelo: ${pct(c.confianza)}`;
-    return `<div class="veredicto tono-${TONO[etiqueta] || 'neutro'}">
-      <p class="veredicto-titulo">${esc(TITULOS[etiqueta] || etiqueta)}</p>
-      ${corregida ? '' : `<p class="veredicto-razon">${esc(razon(c))}</p>`}
+    return `<div class="veredicto tono-${tono}">
+      <p class="veredicto-titulo">${esc(titulo)}</p>
+      ${corregida ? '' : `<p class="veredicto-razon">${esc(detalle)}</p>`}
       <p class="veredicto-meta">${meta}${quien ? ` · ${esc(quien)}` : ''}</p>
     </div>`;
   }
@@ -59,5 +67,11 @@ const Veredicto = (() => {
       `<div class="barra"><span>${esc((nombres || {})[k] || k)}</span><div class="pista"><div style="width:${v * 100}%"></div></div><span>${pct(v)}</span></div>`).join('')}</div>`;
   }
 
-  return { bloque, pistas, barras, esc, TITULOS };
+  /** Etiqueta que se muestra en listas: la corregida, o «por revisar» si falta confianza. */
+  function visible(c, corregida) {
+    if (corregida) return corregida;
+    return c.revisar ? (c.etiqueta === 'estafa' ? 'revisar_estafa' : 'revisar') : c.etiqueta;
+  }
+
+  return { bloque, visible, pistas, barras, esc, TITULOS };
 })();
