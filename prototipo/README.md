@@ -11,8 +11,9 @@ necesita GPU ni cuentas):
    (la línea base de la propuesta, con reglas). Si se configura una API de modelo de
    lenguaje, usa el *agente LLM*.
 4. **Texto a voz** con [Piper](https://github.com/rhasspy/piper): Rita contesta en voz alta.
-5. **Al colgar**, el clasificador (TF-IDF + regresión logística) da la etiqueta, la
-   confianza, las probabilidades y las pistas de sí o no.
+5. **Al colgar**, el clasificador del Frente 1 (regresión logística calibrada) da la
+   etiqueta, la confianza, las probabilidades y las pistas de sí o no. Si la confianza no
+   llega a 60 %, Rita no afirma la etiqueta y deja la llamada «por revisar».
 6. **Panel** para celular: llamadas, detalle con transcripción, corrección de etiqueta,
    borrado de registros, lista de números con su riesgo, exportación a CSV, métricas
    del modelo y una caja para clasificar cualquier texto.
@@ -22,7 +23,7 @@ proyecto (*Llamada* y *Clasificación*).
 
 ## Cómo correrlo
 
-Requisitos: Python 3.10–3.12, `ffmpeg` y unos 1,5 GB libres. Con [uv](https://docs.astral.sh/uv/):
+Requisitos: el repositorio completo (la app usa `clasificador/`), Python 3.10–3.12, `ffmpeg` y unos 1,5 GB libres. Con [uv](https://docs.astral.sh/uv/):
 
 ```bash
 cd prototipo
@@ -80,10 +81,10 @@ formulario, así que la llamada no se cae.
 
 ## Qué es de juguete y qué falta
 
-- **El clasificador se entrena con 350 conversaciones generadas de 35 guiones**
-  ([`rita/datos_sinteticos.py`](rita/datos_sinteticos.py)), con empresas inventadas.
-  Su validación cruzada agrupada por guion da F1 macro ≈ 0,59: muestra el método de
-  evaluación de la propuesta, no el resultado.
+- **El clasificador es provisional.** Usa los datos de [`clasificador/`](../clasificador/)
+  (114 guiones de entrenamiento y validación; los de prueba quedan fuera), pero todavía con
+  la categoría del guion y no con las etiquetas del equipo. Cuando exista
+  `etiquetas_finales.csv` o cambien los datos, se reentrena solo al arrancar (~30 s).
 - **Kev no está.** Necesita GPU; se prueba aparte en Colab o Kaggle y se conecta con una
   función que devuelva el mismo formato *Clasificación*.
 - **Las pistas son reglas** (expresiones regulares), no preguntas a Kev.
@@ -99,8 +100,8 @@ prototipo/
 │   ├── servidor.py          # API FastAPI y páginas
 │   ├── agente.py            # agente formulario y agente LLM
 │   ├── voz.py               # Whisper y Piper
-│   ├── clasificador.py      # TF-IDF + regresión logística, pistas, validación por guion
-│   ├── datos_sinteticos.py  # guiones de juguete
+│   ├── clasificador.py      # carga el modelo de ../clasificador y agrega las pistas
+│   ├── datos_sinteticos.py  # guiones de juguete (solo para sembrar_demo.py)
 │   └── db.py                # SQLite
 ├── web/                     # llamada.html, panel.html, estilos.css
 ├── descargar_modelos.py
@@ -108,6 +109,6 @@ prototipo/
 └── requirements.txt
 ```
 
-Cada frente puede seguir desde aquí: el Frente 1 reemplaza `clasificador.py` y los datos,
+Cada frente puede seguir desde aquí: el Frente 1 trabaja en `../clasificador/`,
 el Frente 2 `agente.py` y `voz.py` (y el detector de voz de `llamada.html`), y el Frente 3
 `servidor.py`, `db.py` y `panel.html`.

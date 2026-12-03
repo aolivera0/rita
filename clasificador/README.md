@@ -41,7 +41,7 @@ resultados/ ◄──evaluar── particion.json (+ .lock) ◄──particionar
    categoría. Cada uno tiene 3 variaciones (`fuente: llm:claude-opus-5.5`): una corta de 2
    turnos, una larga de 6 y una menos obvia, para que el largo no delate la categoría (un
    árbol que solo mira el largo baja de F1 0,40 sobre los guiones a 0,28 con las
-   variaciones). En total hay 560 conversaciones listas para etiquetar. El equipo debe
+   variaciones). La partición ya está en `particion.json`, sin congelar. En total hay 560 conversaciones listas para etiquetar. El equipo debe
    revisarlas, corregir lo que no suene real y agregar guiones propios (llamadas que hayan
    recibido). Se prefieren más guiones con pocas variaciones que pocos guiones con muchas:
    lo que hace confiable la prueba es el número de guiones distintos.
@@ -132,11 +132,45 @@ las variaciones de un guion no son independientes.
 | `mayoritaria` | Siempre la clase más frecuente. El piso absoluto. |
 | `reglas` | Palabras clave escritas a mano, en el orden de la guía. Lo que haría alguien sin aprendizaje automático. |
 | `naive_bayes` | Naïve Bayes multinomial sobre conteos de palabras y pares de palabras. |
-| `regresion_logistica` | TF-IDF + regresión logística, con C elegido por validación cruzada agrupada por guion. **La que Kev tiene que superar.** |
+| `regresion_logistica` | TF-IDF + regresión logística, con C elegido por validación cruzada agrupada por guion. La línea base de la propuesta. |
+| `regresion_calibrada` | La anterior con pedazos de palabra (3 a 5 letras) y confianza calibrada. **La que usa la app y la que Kev tiene que superar.** |
 
 Kev corre aparte (Colab o Kaggle, necesita GPU). Su cuaderno solo tiene que escribir un CSV
 con `id`, `etiqueta` y `prob_<categoria>` para el conjunto de validación, y `evaluar.py
 --predicciones` lo mide con exactamente las mismas métricas.
+
+## El modelo de la app
+
+```bash
+python entrenar.py
+```
+
+Entrena `regresion_calibrada` con los guiones de entrenamiento y validación (nunca los de
+prueba) y la guarda en `modelo/`, fuera de git. La app lo hace sola al arrancar si los
+datos o el código cambiaron. Usa `etiquetas_finales.csv`; lo que no esté ahí toma la
+categoría del guion y el modelo queda marcado como provisional.
+
+**Cómo se escogió.** Se compararon palabras, pedazos de palabra, ambos, SVM y Naïve Bayes
+complementario con validación cruzada agrupada **solo en los guiones de entrenamiento**.
+Palabras + pedazos quedó primero en F1 (0,775 contra 0,709 de solo palabras, con C = 0,3).
+Después se miró en validación:
+
+| Modelo (validación, 30 guiones, etiquetas provisionales) | F1 macro | Legítimas mal marcadas | Estafas detectadas | ECE |
+|---|---|---|---|---|
+| `reglas` | 0,70 | 58 % | 89 % | — |
+| `regresion_logistica` | 0,76 | 50 % | 97 % | 0,578 |
+| `regresion_calibrada` | 0,87 (0,71–0,94) | 42 % | 100 % | 0,040 |
+
+**Umbral de 60 %.** Debajo de él la app no afirma la etiqueta y pide revisar la llamada. En
+los guiones de entrenamiento (C = 1) baja las legítimas mal marcadas de 46 % a 21 %, a
+cambio de dejar sin decidir 33 % de las llamadas. Con 80 % bajan a 10 %, pero quedan sin
+decidir 59 %. **Es una decisión de diseño que el equipo debe discutir**: se cambia con
+`UMBRAL` en `entrenar.py`.
+
+**Resultado con entrenamiento + validación** (validación cruzada por guion, 114 guiones):
+legítimas mal marcadas 20 % (36 % sin umbral), legítimas por revisar 33 %, estafas
+detectadas 92 % y F1 macro 0,82. **No cumple la meta de 5 %.** C y la temperatura se
+escogen con esas mismas predicciones, así que las cifras son algo optimistas.
 
 ## Probar el flujo sin datos reales
 
@@ -163,5 +197,6 @@ el sesgo que los datos reales (y los casos difíciles de la guía) tienen que ev
 | `acuerdo.py` | Kappa de Cohen, desacuerdos y etiquetas finales |
 | `particionar.py` | Partición por guion, de solo agregar, con congelamiento de la prueba |
 | `evaluar.py` | Entrena las líneas base y reporta las métricas con intervalos |
+| `entrenar.py` | Entrena y guarda el modelo que usa la app |
 | `rita_clasificador/` | Código compartido: formato de datos, métricas y modelos |
 | `crear_ejemplo.py` | Datos de ejemplo para probar el flujo |

@@ -1,22 +1,25 @@
-"""Clasificador del prototipo: TF-IDF + regresión logística, más pistas por reglas.
+"""Clasificador de la app: el modelo del Frente 1, más pistas por reglas.
 
-Es la línea base de la propuesta. Kev necesita GPU y se prueba aparte (Colab o Kaggle);
-cuando esté listo, basta con otra función que devuelva el mismo formato de Clasificación.
+El modelo (regresión logística calibrada) vive en `clasificador/`, se entrena con los
+guiones de entrenamiento y validación y queda guardado en `clasificador/modelo/`. Si los
+datos cambian, se reentrena solo al arrancar (unos 30 s). Kev necesita GPU y se prueba
+aparte; para usarlo basta con otra clase que devuelva el mismo formato *Clasificación*.
 """
 
 from __future__ import annotations
 
 import re
+import sys
 import unicodedata
+from pathlib import Path
 
-import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import confusion_matrix, f1_score
-from sklearn.model_selection import GroupKFold
-from sklearn.pipeline import make_pipeline
+FRENTE1 = Path(__file__).resolve().parents[2] / "clasificador"
+if str(FRENTE1) not in sys.path:
+    sys.path.append(str(FRENTE1))
 
-from .datos_sinteticos import CATEGORIAS, generar
+from entrenar import cargar_o_entrenar  # noqa: E402 - viene de clasificador/
+
+from .datos_sinteticos import CATEGORIAS  # noqa: E402
 
 # Cada pista es una pregunta de sí o no. Aquí se responde con reglas (0 o 1);
 # con Kev serían probabilidades.
@@ -49,63 +52,33 @@ def pistas(texto: str) -> dict[str, float]:
     return {k: 1.0 if re.search(p, t) else 0.0 for k, p in PISTAS.items()}
 
 
-def _texto(turnos: list[str]) -> str:
-    return " ".join(turnos)
-
-
-def _nuevo_modelo():
-    return make_pipeline(
-        TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, strip_accents="unicode",
-                        min_df=1),
-        LogisticRegression(max_iter=2000, C=4.0, class_weight="balanced"),
-    )
-
-
 class Clasificador:
-    nombre_modelo = "tfidf-regresion-logistica"
-
     def __init__(self) -> None:
-        ejemplos = generar()
-        self.x = [_texto(e["turnos"]) for e in ejemplos]
-        self.y = [e["categoria"] for e in ejemplos]
-        self.grupos = [e["guion_id"] for e in ejemplos]
-        self.metricas = self._validacion_cruzada()
-        self.modelo = _nuevo_modelo().fit(self.x, self.y)
-
-    def _validacion_cruzada(self) -> dict:
-        """Validación cruzada agrupada por guion: ningún guion queda a los dos lados."""
-        y = np.array(self.y)
-        pred = np.empty_like(y)
-        x = np.array(self.x, dtype=object)
-        for tr, te in GroupKFold(n_splits=5).split(x, y, self.grupos):
-            m = _nuevo_modelo().fit(list(x[tr]), list(y[tr]))
-            pred[te] = m.predict(list(x[te]))
-        legit = y == "legitima"
-        fp_legit = float(np.mean(pred[legit] != "legitima")) if legit.any() else 0.0
-        return {
-            "ejemplos": len(y),
-            "guiones": len(set(self.grupos)),
-            "f1_macro": round(float(f1_score(y, pred, average="macro")), 3),
-            "exactitud": round(float(np.mean(pred == y)), 3),
-            "legitimas_mal_marcadas": round(fp_legit, 3),
-            "categorias": CATEGORIAS,
-            "matriz_confusion": confusion_matrix(y, pred, labels=CATEGORIAS).tolist(),
-        }
+        paquete = cargar_o_entrenar()
+        self.modelo = paquete["modelo"]
+        self.metricas = paquete["metricas"]
+        self.nombre_modelo = paquete["nombre"]
+        self.umbral = paquete["umbral"]
 
     def clasificar(self, texto_llamante: str, llamada_id: str | None = None) -> dict:
-        """Devuelve el formato *Clasificación* acordado entre frentes."""
+        """Devuelve el formato *Clasificación* acordado entre frentes, más `revisar`.
+
+        `revisar` es verdadero cuando la confianza no llega al umbral: la etiqueta es la
+        más probable, pero la app no la afirma.
+        """
         if not texto_llamante.strip():
             probs = {c: 0.0 for c in CATEGORIAS}
             probs["no_identificable"] = 1.0
         else:
             p = self.modelo.predict_proba([texto_llamante])[0]
-            probs = {c: round(float(v), 4) for c, v in zip(self.modelo.classes_, p)}
+            probs = {str(c): round(float(v), 4) for c, v in zip(self.modelo.classes_, p)}
         etiqueta = max(probs, key=probs.get)
         return {
             "llamada_id": llamada_id,
             "modelo": self.nombre_modelo,
             "etiqueta": etiqueta,
             "confianza": probs[etiqueta],
+            "revisar": probs[etiqueta] < self.umbral,
             "probabilidades": dict(sorted(probs.items(), key=lambda kv: -kv[1])),
             "pistas": pistas(texto_llamante),
         }

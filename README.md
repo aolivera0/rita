@@ -366,9 +366,13 @@ formato.
   "etiqueta": "estafa",
   "confianza": 0.87,
   "probabilidades": {"estafa": 0.87, "cobranza": 0.05},
+  "revisar": false,
   "pistas": {"pide_datos_bancarios": 0.92, "presiona_urgencia": 0.71}
 }
 ```
+
+`revisar` es verdadero si la confianza no llega al umbral: la etiqueta es solo la más
+probable y el panel no la afirma.
 
 El Frente 3 guarda y muestra los dos formatos sin necesidad de saber cómo se producen.
 

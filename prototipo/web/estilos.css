@@ -70,7 +70,7 @@ dl.datos dd.vacio { color: var(--suave); font-weight: 400; }
 .chip { display: inline-block; font-size: .78rem; font-weight: 700; padding: 3px 10px;
   border-radius: 999px; background: var(--linea); color: var(--tinta); white-space: nowrap; }
 .chip.estafa, .chip.alto { background: var(--rojo-suave); color: var(--rojo); }
-.chip.comercial, .chip.cobranza, .chip.encuesta, .chip.medio { background: var(--ambar-suave); color: var(--ambar); }
+.chip.comercial, .chip.cobranza, .chip.encuesta, .chip.medio, .chip.revisar_estafa { background: var(--ambar-suave); color: var(--ambar); }
 .chip.legitima, .chip.bajo { background: var(--verde-suave); color: var(--verde); }
 .barras { display: grid; gap: 6px; margin: 10px 0; }
 .barra { display: grid; grid-template-columns: 9.5rem 1fr 3rem; gap: 8px; align-items: center;

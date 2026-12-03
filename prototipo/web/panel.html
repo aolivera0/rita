@@ -52,9 +52,9 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = Veredicto.esc;
-let meta = { categorias: {}, pistas: {}, metricas: {} };
+let meta = { categorias: {}, por_revisar: {}, pistas: {}, metricas: {} };
 let filas = [], seleccion = null;
-const nombre = k => meta.categorias[k] || k;
+const nombre = k => meta.categorias[k] || meta.por_revisar[k] || k;
 const fecha = s => new Date(s).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 const ancho = matchMedia('(min-width: 860px)');
 const FLECHA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
@@ -70,7 +70,7 @@ async function cargar() {
   }
   $('vacio').classList.toggle('oculto', filas.length > 0);
   $('lista').innerHTML = filas.map(f => {
-    const l = f.llamada, c = f.clasificacion, et = f.etiqueta_usuario || c.etiqueta;
+    const l = f.llamada, c = f.clasificacion, et = Veredicto.visible(c, f.etiqueta_usuario);
     const quien = [l.datos.nombre, l.datos.entidad].filter(v => v && v !== '(no lo dijo)').join(' · ') || 'Sin datos';
     return `<button class="item" data-id="${esc(l.id)}">
       <strong>${esc(l.numero)}</strong><span class="chip ${et}">${esc(nombre(et))}</span>
@@ -176,15 +176,28 @@ function pintarModelo() {
   const cab = '<tr><th>Real ↓ / Predicha →</th>' + cats.map(c => `<th>${esc(nombre(c))}</th>`).join('') + '</tr>';
   const cuerpo = m.matriz_confusion.map((fila, i) => `<tr><th>${esc(nombre(cats[i]))}</th>` +
     fila.map((v, j) => `<td class="${i === j ? 'diag' : ''}">${v}</td>`).join('') + '</tr>').join('');
-  $('p-modelo').innerHTML = `<h2>Clasificador: ${esc(meta.modelo)}</h2>
-    <div class="aviso">Datos de juguete: ${m.ejemplos} conversaciones generadas a partir de ${m.guiones} guiones. Sirven para que el prototipo funcione, no para sacar conclusiones.</div>
+  const pc = t => Math.round(t.valor * 100) + ' %';
+  const ic = t => `${Math.round(t.ic95[0] * 100)}–${Math.round(t.ic95[1] * 100)} %`;
+  const aviso = m.provisional
+    ? `<div class="aviso">Cifras provisionales: ${m.con_etiqueta_del_equipo} de ${m.ejemplos} conversaciones tienen etiqueta del equipo; las demás usan la categoría con la que se escribió su guion.</div>` : '';
+  const filaCifra = (texto, t) => `<tr><td>${texto}</td><td>${pc(t)}</td><td>${ic(t)}</td><td>${t.casos} de ${t.de}</td></tr>`;
+  $('p-modelo').innerHTML = `<h2>Clasificador: ${esc(meta.modelo)}</h2>${aviso}
     <div class="cifras">
-      <div class="cifra"><b>${m.f1_macro}</b>F1 macro</div>
-      <div class="cifra"><b>${Math.round(m.exactitud * 100)} %</b>exactitud</div>
-      <div class="cifra"><b>${Math.round(m.legitimas_mal_marcadas * 100)} %</b>legítimas mal marcadas</div>
+      <div class="cifra"><b>${pc(m.legitimas_mal_marcadas)}</b>legítimas mal marcadas</div>
+      <div class="cifra"><b>${pc(m.estafas_detectadas)}</b>estafas detectadas</div>
+      <div class="cifra"><b>${m.f1_macro.toLocaleString('es-CO')}</b>F1 macro</div>
     </div>
-    <p class="pequeno suave">Validación cruzada de 5 partes <b>agrupada por guion</b>: las variaciones de un guion nunca quedan a la vez en entrenamiento y en prueba. Por eso las cifras son bajas: el modelo tiene que reconocer guiones que nunca vio.</p>
-    <h2 style="margin-top:16px">Matriz de confusión</h2>
+    <p class="pequeno suave">La meta es que las legítimas mal marcadas queden por debajo del 5 %. Si la confianza no llega a ${Math.round(m.umbral * 100)} %, Rita no afirma la etiqueta y deja la llamada por revisar.</p>
+    <div class="tabla-scroll"><table><tr><th>Medida</th><th>Valor</th><th>Intervalo 95 %</th><th>Casos</th></tr>
+      ${filaCifra('Legítimas mal marcadas', m.legitimas_mal_marcadas)}
+      ${filaCifra('Legítimas por revisar', m.legitimas_por_revisar)}
+      ${filaCifra('Legítimas mal marcadas, sin umbral', m.legitimas_mal_marcadas_sin_umbral)}
+      ${filaCifra('Estafas detectadas', m.estafas_detectadas)}
+      ${filaCifra('Estafas por revisar', m.estafas_por_revisar)}
+      ${filaCifra('Todas las llamadas por revisar', m.por_revisar)}
+      ${filaCifra('Acierto cuando afirma', m.acierto_cuando_decide)}</table></div>
+    <p class="pequeno suave">Validación cruzada de 5 partes agrupada por guion, con ${m.ejemplos} conversaciones de ${m.guiones} guiones. El modelo se mide con guiones que no vio. Los guiones de prueba no se usan aquí. Como las variaciones de un guion se parecen, los intervalos de la tabla son más angostos de lo que deberían.</p>
+    <h2 style="margin-top:16px">Matriz de confusión, sin umbral</h2>
     <div class="tabla-scroll"><table class="matriz">${cab}${cuerpo}</table></div>`;
 }
 

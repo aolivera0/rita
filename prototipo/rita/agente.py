@@ -32,13 +32,20 @@ RE_NOMBRE = re.compile(
     r"(?i:el |la )?(?i:agente |doctor |doctora |señor |señora |don |doña )?"
     rf"({_MAYUS}(?:\s+{_MAYUS})?)"
 )
+# Dónde termina el nombre de la entidad: «la plataforma de inversión | para contarle…».
+_FIN_ENTIDAD = r"(?=\s+(?:para|porque|que|por|y|a cargo|sobre|le|lo|la llam|con el fin|se|en)\b|[,.;:?!]|$)"
 RE_ENTIDAD = re.compile(
-    r"(?i)\b(?:de|del|desde)\s+((?:el |la |los )?"
-    r"(?:banco|financiera|cl[ií]nica|consultorio|centro m[eé]dico|fiscal[ií]a|polic[ií]a|"
-    r"seguros|universidad|empresa|tienda|almacenes|soporte|[aá]rea|oficina|club|taller|"
-    r"recursos humanos|cobranzas|recaudos|gesti[oó]n|promociones|estudios|opini[oó]n|"
-    r"centro nacional|telem[oó]vil|conectaplus|celumax|red andina)[^,.;?!]{0,40})"
+    r"(?i)\b(?:de|del|desde)\s+((?:el |la |los |las |un |una )?"
+    r"(?:banco|financiera|cl[ií]nica|consultorio|centro m[eé]dico|centro nacional|hospital|eps\b|"
+    r"fiscal[ií]a|polic[ií]a|juzgado|dian\b|alcald[ií]a|registradur[ií]a|secretar[ií]a|notar[ií]a|"
+    r"seguros|aseguradora|universidad|colegio|empresa|compa[nñ][ií]a|firma|agencia|plataforma|"
+    r"tienda|almac[eé]n|almacenes|soporte|[aá]rea|oficina|club|taller|restaurante|farmacia|"
+    r"constructora|inmobiliaria|mensajer[ií]a|operador|recursos humanos|cobranzas|recaudos|"
+    r"gesti[oó]n|promociones|telem[oó]vil|conectaplus|celumax|red andina)\b[^,.;:?!]{0,60}?)" + _FIN_ENTIDAD
 )
+# Respuesta corta a «¿de qué empresa?»: «de Avianca», «del colegio», «Banco Andino».
+RE_ENTIDAD_CORTA = re.compile(r"(?i)^(?:(?:le |te )?(?:hablo|llamo|escribo) )?(?:de |del |desde )?(.+)$")
+RE_NIEGA = re.compile(r"^(no|nada|ninguna?|eso no|para que|por que|no importa|no le puedo)\b")
 RE_MOTIVO = re.compile(
     r"(?i)\b(?:lo llamo|la llamo|le llamo|lo llamamos|la llamamos|le llamamos|llamo|es)\s+"
     r"(?:para|por|porque)\s+([^?!]{8,160})"
@@ -55,7 +62,7 @@ RE_DESPEDIDA = re.compile(r"\b(adios|chao|hasta luego|ya cuelgo|me equivoqu|marq
 
 def _limpiar(texto: str) -> str:
     texto = re.sub(r"^(?:(?:mire|oiga|pues|eh|bueno|s[ií]|hola|al[oó]|buenas|buenos d[ií]as|"
-                   r"buenas tardes|buenas noches)(?:[,.¿?¡!\s]+|$))+", "", texto.strip(), flags=re.I)
+                   r"buenas tardes|buenas noches|tardes|noches|d[ií]as|señora?|c[oó]mo est[aá]s?)(?:[,.¿?¡!\s]+|$))+", "", texto.strip(), flags=re.I)
     return texto.strip(" .,¿?¡!")
 
 
@@ -105,8 +112,13 @@ class AgenteFormulario:
                 palabras = len(limpio.split())
                 if p == "nombre" and 1 <= palabras <= 4:
                     self.datos[p] = limpio
-                elif p in ("entidad", "motivo") and palabras >= 1:
+                elif p == "entidad" and 1 <= palabras <= 6 and not RE_NIEGA.search(normalizar(limpio)):
+                    self.datos[p] = RE_ENTIDAD_CORTA.match(limpio).group(1)
+                elif p == "motivo" and palabras >= 1:
                     self.datos[p] = limpio
+                elif p == "entidad" and palabras > 6 and not self.datos["motivo"]:
+                    # No dijo de dónde llama, pero siguió con su cuento.
+                    self.datos["motivo"] = limpio
                 elif p == "nombre" and palabras > 6 and not self.datos["motivo"]:
                     # No dijo su nombre, pero sí habló de lo que quiere.
                     self.datos["motivo"] = limpio
