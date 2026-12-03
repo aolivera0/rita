@@ -12,23 +12,148 @@ Proyecto final de *Introducción a los Sistemas Inteligentes* (UNAL, 2026-2) · 
 | Juan Felipe Pastrana Ramirez | [jpastranar](https://github.com/jpastranar) |
 | Diego Alberto Romero Olmos | [dromeroo](https://github.com/dromeroo) |
 
-**Prototipo:** hay una primera versión funcionando en [`prototipo/`](prototipo/)
-(llamada desde el navegador, voz a texto, agente, voz de Rita, clasificador y panel, todo
-local y en CPU).
-
-**Frente 1 (datos y clasificador):** guía de etiquetado, scripts de datos, etiquetado,
-partición y evaluación en [`clasificador/`](clasificador/).
+Rita ya funciona de punta a punta: contesta una llamada real del celular por Bluetooth (o una
+desde el navegador), conversa, la clasifica y la muestra en un panel. Todo corre en un portátil
+sin GPU, gratis y sin que el audio salga del equipo. Los datos todavía no tienen las etiquetas del
+equipo, así que las cifras del clasificador son **provisionales**.
 
 **Contenido**
 
-1. [Propuesta](#1-propuesta)
-2. [Planificación](#2-planificación)
-3. [Tecnologías gratuitas](#3-tecnologías-gratuitas)
-4. [Cambios respecto a la propuesta entregada](#4-cambios-respecto-a-la-propuesta-entregada)
+1. [Estado actual](#1-estado-actual)
+2. [Propuesta](#2-propuesta)
+3. [Planificación](#3-planificación)
+4. [Tecnologías](#4-tecnologías)
+5. [Cambios respecto a la propuesta entregada](#5-cambios-respecto-a-la-propuesta-entregada)
+6. [Uso de inteligencia artificial](#6-uso-de-inteligencia-artificial)
 
 ---
 
-## 1. Propuesta
+## 1. Estado actual
+
+Actualizado el 3 de diciembre de 2026.
+
+### Cómo funciona hoy
+
+```
+Llamada desconocida ──► celular ──► Bluetooth (el PC es el manos libres)
+        │                                    o llamada desde el navegador
+        ▼
+  Detección de voz ─► Whisper small ─► Agente formulario ─► Piper ─► misma llamada
+        │
+        ▼  al colgar
+  Primera etiqueta ─► Whisper turbo vuelve a transcribir ─► datos y etiqueta corregidos
+        │
+        ▼
+  SQLite ─► Panel web
+```
+
+1. **Contesta.** Si llama un número desconocido, Rita espera 4 segundos y contesta. No contesta
+   contactos ni se mete si ya hay otra llamada.
+2. **Conversa.** Dice que es una asistente automática y que la llamada se transcribe, y pregunta
+   nombre, entidad y motivo. Si no entendió bien el motivo, pide repetirlo una vez.
+3. **Clasifica al colgar** en estafa, comercial, cobranza, encuesta, legítima, equivocada o no
+   identificable. Si la confianza no llega a 60 %, no afirma la etiqueta: la deja «por revisar».
+4. **Revisa la transcripción** en segundo plano con un modelo más grande y corrige el texto, los
+   datos y la etiqueta.
+5. **Muestra todo en el panel:** transcripción, datos, confianza, pistas, corrección de la etiqueta,
+   borrado, lista de números con su riesgo y exportación a CSV.
+
+### Qué está hecho y qué falta
+
+| Pieza | Estado | Detalle |
+|---|---|---|
+| Llamada desde el navegador | Hecho | Con micrófono o escribiendo |
+| Telefonía real por Bluetooth | Hecho | Linux con PipeWire 1.4 o superior. Probada con 4 llamadas reales y un celular simulado |
+| Voz a texto | Hecho | Whisper `small` en vivo y `large-v3-turbo` al colgar (opcional) |
+| Agente formulario | Hecho | Reglas; es la línea base del agente y el que se usa por defecto |
+| Agente con modelo de lenguaje | Programado, sin probar | Falta probarlo con una clave de API y compararlo con el formulario |
+| Texto a voz | Hecho | Piper, voz genérica |
+| Clasificador de la app | Hecho, provisional | TF-IDF + regresión logística calibrada |
+| Líneas base y evaluación | Hecho | Mayoritaria, reglas, Naïve Bayes y regresión logística, con intervalos de confianza |
+| Pistas de sí o no | Hecho con reglas | Palabras clave; en la propuesta las responde Kev |
+| Panel | Hecho | Pensado para el celular |
+| Guiones y variaciones | Borrador | 212 guiones y 632 conversaciones escritos con IA; falta que el equipo los revise |
+| Etiquetado a ciegas y kappa | Falta | Los scripts y la [guía](clasificador/guia_etiquetado.md) están listos |
+| Conjunto de prueba congelado | Falta | Partición hecha (128 / 44 / 40 guiones), sin congelar |
+| Kev | Falta | Necesita GPU (Colab o Kaggle). `evaluar.py` ya recibe sus predicciones |
+| Evaluación sobre transcripciones automáticas | Falta | Hoy se mide con el texto de los guiones |
+| Conversaciones actuadas | Falta | Segundo conjunto de prueba |
+| Evaluación final | Falta | Una sola vez, con la prueba congelada |
+| Voz clonada y despliegue en internet | Descartada / sin hacer | Se corre en un portátil |
+
+### Clasificador
+
+TF-IDF de palabras, pares de palabras y pedazos de 3 a 5 letras, con regresión logística y la
+confianza calibrada por temperatura. Se entrena con entrenamiento y validación; los guiones de
+prueba no se tocan. Validación cruzada agrupada por guion (514 conversaciones de 172 guiones):
+
+| Medida | Valor | Intervalo 95 % |
+|---|---|---|
+| F1 macro | 0,84 | 0,79–0,87 |
+| Legítimas mal marcadas (meta: menos de 5 %) | **20 %** | 13–28 % |
+| Legítimas por revisar | 28 % | 20–37 % |
+| Estafas detectadas | 86 % | 80–91 % |
+| Acierto cuando afirma una etiqueta | 89 % | 86–92 % |
+
+**La meta de 5 % no se cumple.** Las cifras son provisionales por tres razones: la etiqueta es la
+categoría con la que se escribió el guion, el texto no pasó por Whisper, y parte de los ajustes se
+eligió con esas mismas predicciones. Como las variaciones de un guion se parecen, los intervalos
+(menos el de F1) son más angostos de lo que deberían. Detalles en
+[`clasificador/`](clasificador/#el-modelo-de-la-app).
+
+### Voz y latencia
+
+| Medida | Valor |
+|---|---|
+| Espera de quien llama, 12 turnos en 4 llamadas reales | mediana 1,9 s, máximo 2,2 s (meta: 1,5 s) |
+| Error de palabras en vivo, `small` | 27 % |
+| Error de palabras al colgar, `large-v3-turbo` | 19 %, unos 4 s por frase |
+
+El error de palabras es de 60 frases cortas sintéticas con audio de teléfono ruidoso. Con voces
+reales hay muy pocos datos para dar una cifra. Todavía se equivoca con nombres y marcas poco
+comunes y, cuando duda, puede escribir una empresa de la lista que recibe como ayuda.
+
+### Cómo correrlo
+
+Requiere el repositorio completo, Python 3.10–3.12 y `ffmpeg`. Desde `prototipo/`:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python descargar_modelos.py              # unos 600 MB
+.venv/bin/python descargar_modelos.py --revision   # opcional, 814 MB: revisión al colgar
+.venv/bin/uvicorn rita.servidor:app --port 8000
+```
+
+La llamada está en <http://localhost:8000> y el panel en <http://localhost:8000/panel>. Para
+contestar el celular se agrega `RITA_TELEFONIA=1`; los pasos del Bluetooth están en
+[`prototipo/`](prototipo/#llamadas-reales-del-celular-bluetooth).
+
+### Dónde está cada cosa
+
+| Carpeta | Qué tiene |
+|---|---|
+| [`prototipo/`](prototipo/) | La app: llamada, telefonía, voz, agente, servidor, panel y pruebas |
+| [`clasificador/`](clasificador/) | Guía de etiquetado, datos, partición, líneas base, entrenamiento y evaluación |
+| [`clasificador/modalidades_colombia.md`](clasificador/modalidades_colombia.md) | Catálogo de 18 modalidades de estafa por llamada en Colombia, con fuentes |
+
+### Qué sigue
+
+1. Revisar los guiones, agregar llamadas propias y **etiquetar a ciegas entre los tres**; medir el
+   kappa y reentrenar con esas etiquetas.
+2. Congelar la prueba y medir sobre transcripciones automáticas y conversaciones actuadas.
+3. Probar Kev en una GPU gratuita y compararlo con la regresión.
+4. Probar el agente con modelo de lenguaje contra el formulario.
+5. Discutir el umbral de 60 %: menos acusaciones falsas contra más llamadas por revisar.
+6. Preparar la sustentación (7 al 13 de diciembre): presentación de 4 minutos y video de respaldo
+   de la demostración.
+
+---
+
+## 2. Propuesta
+
+> Esta sección es la propuesta corregida, es decir, el plan. Lo que se construyó y lo que cambió
+> está en [Estado actual](#1-estado-actual) y en
+> [Cambios](#5-cambios-respecto-a-la-propuesta-entregada).
 
 ### El problema y quién lo tiene
 
@@ -267,7 +392,7 @@ confianza.
 
 ---
 
-## 2. Planificación
+## 3. Planificación
 
 La clasificación ocurre después de colgar, así que el proyecto se divide en dos mitades
 que avanzan en paralelo: **datos y clasificador** (el núcleo evaluado en el curso) y
@@ -275,14 +400,14 @@ que avanzan en paralelo: **datos y clasificador** (el núcleo evaluado en el cur
 
 ### Fases
 
-| Fase | Semanas | Entregable | Hecho cuando |
-|---|---|---|---|
-| 0. Base | 1 | Repositorio, guía de etiquetado con ejemplos por categoría, guiones iniciales, formato de datos | La guía resuelve los casos dudosos y hay al menos 5 guiones por categoría |
-| 1. Datos | 1–3 | ~500 conversaciones, etiquetado doble, kappa, partición por guion, audio sintético con ruido, transcripciones automáticas | Los conjuntos de prueba están apartados y congelados |
-| 2. Clasificador | 2–4 | Las tres líneas base, Kev sin ajuste, calibración, prueba con opciones barajadas, casos de inyección; ajuste LoRA solo si hace falta | Hay una tabla de validación que compara todos los modelos |
-| 3. Agente de voz | 3–6 | Llamada desde el navegador: detección de voz → voz a texto → agente → texto a voz; formulario fijo como línea base; registro de latencias | Una llamada completa reúne los tres datos y se mide la latencia |
-| 4. Telefonía y panel | 5–7 | Conexión con un número real; panel con historial, corrección de etiquetas, lista de números y exportación | Una llamada real aparece clasificada en el panel |
-| 5. Evaluación final | 7–8 | Una sola corrida sobre los conjuntos de prueba, intervalos de confianza, informe y demostración | Todas las cifras de «Cómo vamos a saber que funciona» están reportadas |
+| Fase | Semanas | Entregable | Hecho cuando | Estado |
+|---|---|---|---|---|
+| 0. Base | 1 | Repositorio, guía de etiquetado con ejemplos por categoría, guiones iniciales, formato de datos | La guía resuelve los casos dudosos y hay al menos 5 guiones por categoría | Hecha |
+| 1. Datos | 1–3 | ~500 conversaciones, etiquetado doble, kappa, partición por guion, audio sintético con ruido, transcripciones automáticas | Los conjuntos de prueba están apartados y congelados | En curso: falta etiquetar, congelar y el audio |
+| 2. Clasificador | 2–4 | Las tres líneas base, Kev sin ajuste, calibración, prueba con opciones barajadas, casos de inyección; ajuste LoRA solo si hace falta | Hay una tabla de validación que compara todos los modelos | En curso: falta Kev |
+| 3. Agente de voz | 3–6 | Llamada desde el navegador: detección de voz → voz a texto → agente → texto a voz; formulario fijo como línea base; registro de latencias | Una llamada completa reúne los tres datos y se mide la latencia | Hecha con el formulario; falta probar el modelo de lenguaje |
+| 4. Telefonía y panel | 5–7 | Conexión con un número real; panel con historial, corrección de etiquetas, lista de números y exportación | Una llamada real aparece clasificada en el panel | Hecha, por Bluetooth |
+| 5. Evaluación final | 7–8 | Una sola corrida sobre los conjuntos de prueba, intervalos de confianza, informe y demostración | Todas las cifras de «Cómo vamos a saber que funciona» están reportadas | Pendiente |
 
 ### Frentes de trabajo
 
@@ -293,7 +418,7 @@ formato.
 
 | Frente | Responsable | Fases |
 |---|---|---|
-| 1. Datos y clasificador | Por definir | 0, 1, 2, 5 |
+| 1. Datos y clasificador | Angel Olivera | 0, 1, 2, 5 |
 | 2. Agente de voz | Por definir | 3, 5 |
 | 3. Backend, panel y telefonía | Por definir | 0, 4, 5 |
 
@@ -393,45 +518,32 @@ El Frente 3 guarda y muestra los dos formatos sin necesidad de saber cómo se pr
 | Kev no le gana a la regresión logística | Se usa la regresión y se reporta el resultado negativo |
 | La latencia no baja de 1,5 s | Frase de relleno corta mientras se genera la respuesta, y se reporta la latencia real |
 
-### Estructura del repositorio (propuesta)
-
-```
-rita/
-├── datos/            # guiones, conversaciones, etiquetas y particiones (sin datos personales)
-├── clasificador/     # líneas base, Kev, calibración y evaluación
-├── agente/           # flujo de voz en tiempo real (navegador y telefonía)
-├── servidor/         # API y base de datos
-├── panel/            # panel web
-└── informe/          # resultados, figuras e informe final
-```
-
 ---
 
-## 3. Tecnologías gratuitas
+## 4. Tecnologías
 
-| Pieza | Opción | Nota |
+Todo es gratuito. La última columna es lo que se usa hoy; la del medio, lo que se planeó o se podría
+usar.
+
+| Pieza | Opciones consideradas | Hoy |
 |---|---|---|
-| Flujo de voz en tiempo real | [Pipecat](https://github.com/pipecat-ai/pipecat) (BSD-2) o [LiveKit Agents](https://github.com/livekit/agents) (Apache-2.0) | Traen detección de voz, interrupciones, flujo continuo y conexión con el navegador y con Twilio |
-| Detección de voz | [Silero VAD](https://github.com/snakers4/silero-vad) | Corre en CPU |
-| Voz a texto | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (small o turbo, int8) | En CPU funciona para español. Hay APIs gratuitas con límites, pero el audio saldría de nuestra máquina |
-| Agente | [Ollama](https://ollama.com) con un modelo pequeño en local, o el nivel gratuito de Groq o Gemini | Los límites gratuitos cambian; hay que revisarlos. La opción local es más coherente con la privacidad |
-| Texto a voz | [Piper](https://github.com/rhasspy/piper) (rápido en CPU, voces en español) | También sirve para generar el audio del conjunto de datos con varias voces |
-| Voz clonada (opcional) | OpenVoice v2 (MIT), XTTS-v2 o F5-TTS | XTTS-v2 y F5-TTS tienen licencia no comercial, válida para uso académico |
-| Clasificador | Kev-4B con `transformers` en 4 bits, en Kaggle (~30 h de GPU a la semana) o Colab T4 | Corre por lotes después de colgar; no necesita servidor con GPU |
-| Líneas base y calibración | scikit-learn | `TfidfVectorizer`, `LogisticRegression`, `CalibratedClassifierCV`, `cohen_kappa_score` |
-| Etiquetado | [Label Studio](https://labelstud.io) o una hoja compartida | |
-| Backend y base de datos | FastAPI + SQLite | Supabase gratuito si se necesita acceso remoto |
-| Panel | HTML con HTMX, o React con Vite, servido por el mismo FastAPI | Pensado para verse en el celular |
-| Exponer el servidor | [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) desde el PC de un integrante | Colab se desconecta y no sirve como servidor permanente |
-| Telefonía | Llamada desde el navegador para desarrollar; crédito de prueba de Twilio (Media Streams) para la demostración | Es la única pieza que no es gratuita a largo plazo |
-
-Con esta combinación, todo lo que ocurre en tiempo real corre en CPU (con un modelo local
-o una API gratuita para el agente), y la GPU gratuita solo se usa para evaluar Kev por
-lotes.
+| Flujo de voz en tiempo real | [Pipecat](https://github.com/pipecat-ai/pipecat) (BSD-2) o [LiveKit Agents](https://github.com/livekit/agents) (Apache-2.0) | Código propio, por turnos |
+| Detección de voz | [Silero VAD](https://github.com/snakers4/silero-vad) | Silero en el teléfono; un umbral de energía en el navegador |
+| Voz a texto | [faster-whisper](https://github.com/SYSTRAN/faster-whisper), o APIs gratuitas con límites (el audio saldría de nuestra máquina) | faster-whisper `small` y `large-v3-turbo`, int8 en CPU |
+| Agente | [Ollama](https://ollama.com) en local, o el nivel gratuito de Groq o Gemini | Formulario con reglas; modelo de lenguaje opcional por API, sin probar |
+| Texto a voz | [Piper](https://github.com/rhasspy/piper) | Piper, voz `es_MX-claude-high` |
+| Voz clonada | OpenVoice v2 (MIT), XTTS-v2 o F5-TTS (licencia no comercial) | Descartada por ahora |
+| Clasificador | Kev-4B con `transformers` en 4 bits, en Kaggle o Colab T4 | scikit-learn: TF-IDF + regresión logística calibrada |
+| Líneas base y métricas | scikit-learn | scikit-learn |
+| Etiquetado | [Label Studio](https://labelstud.io) o una hoja compartida | Hoja CSV por integrante (`exportar_etiquetado.py`) |
+| Backend y base de datos | FastAPI + SQLite | FastAPI + SQLite |
+| Panel | HTML con HTMX, o React con Vite | HTML y JavaScript sin dependencias, servidos por FastAPI |
+| Exponer el servidor | [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) | Sin hacer; se usa en local |
+| Telefonía | Desvío y Twilio Media Streams | Bluetooth (perfil de manos libres) con PipeWire y WirePlumber |
 
 ---
 
-## 4. Cambios respecto a la propuesta entregada
+## 5. Cambios respecto a la propuesta entregada
 
 1. **Desvío de llamadas.** Se aclara que es desvío condicional (por ocupado o por no
    contesta), porque los operadores no desvían solo los números desconocidos.
@@ -456,3 +568,30 @@ lotes.
     gratuita de Twilio bloquea el audio en vivo. A cambio, el celular debe estar cerca del PC.
     Ver [`prototipo/`](prototipo/#llamadas-reales-del-celular-bluetooth).
 12. **Voz clonada descartada** por ahora.
+13. **Clasificador.** La app usa la regresión logística calibrada, la línea base que Kev tiene que
+    superar. Kev sigue pendiente porque necesita GPU.
+14. **Umbral de confianza.** Por debajo de 60 % la etiqueta no se afirma y la llamada queda por
+    revisar, para acusar menos a llamadas legítimas.
+15. **Doble transcripción.** Un Whisper rápido en la llamada y uno más grande al colgar, antes de la
+    etiqueta definitiva.
+16. **Agente.** Por defecto es el formulario, que en la propuesta era la línea base.
+17. **Datos.** 212 guiones y 632 conversaciones en vez de unas 500: más guiones con pocas
+    variaciones, y 72 cortos con la forma de las llamadas reales.
+18. **Flujo por turnos.** Rita no oye mientras habla y no se le puede interrumpir; la propuesta
+    planteaba un flujo continuo.
+
+---
+
+## 6. Uso de inteligencia artificial
+
+- **Código, documentación e interfaz:** escritos con ayuda de Claude (Claude Code), con decisiones y
+  pruebas del equipo.
+- **Datos:** los 212 guiones (`autor: claude-borrador`) y sus variaciones
+  (`fuente: llm:claude-opus-5.5`) son borradores generados con Claude a partir del catálogo de
+  modalidades. El equipo debe revisarlos y etiquetarlos.
+- **Dentro de la app:** Whisper (voz a texto), Piper (texto a voz) y Silero (detección de voz),
+  todos preentrenados y en local. El clasificador lo entrenamos con nuestros datos.
+- **Riesgo que declaramos:** los guiones de entrenamiento y de prueba salen del mismo modelo, así
+  que las cifras pueden ser optimistas hasta medir con llamadas actuadas o reales.
+
+*Pendiente: que cada integrante complete esta sección con el uso que hizo.*
