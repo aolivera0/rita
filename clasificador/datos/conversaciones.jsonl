@@ -558,3 +558,75 @@
 {"id": "no_identificable-monosilabos-12-v01", "guion_id": "no_identificable-monosilabos-12", "fuente": "llm:claude-opus-5.5", "turnos": ["Sí.", "Mmm."]}
 {"id": "no_identificable-monosilabos-12-v02", "guion_id": "no_identificable-monosilabos-12", "fuente": "llm:claude-opus-5.5", "turnos": ["Mmm.", "Sí.", "Ajá.", "...", "Bueno.", "Ya."]}
 {"id": "no_identificable-monosilabos-12-v03", "guion_id": "no_identificable-monosilabos-12", "fuente": "llm:claude-opus-5.5", "turnos": ["Ajá."]}
+{"id": "comercial-m1-corto-pospago-v00", "guion_id": "comercial-m1-corto-pospago", "fuente": "guion", "turnos": ["Con Mario.", "De Movistar.", "Le quería ofrecer un plan pospago con más gigas."]}
+{"id": "comercial-m1-corto-fibra-v00", "guion_id": "comercial-m1-corto-fibra", "fuente": "guion", "turnos": ["Habla Tatiana.", "De Claro Hogar.", "Es para ofrecerle internet y televisión."]}
+{"id": "comercial-m1-corto-preaprobado-v00", "guion_id": "comercial-m1-corto-preaprobado", "fuente": "guion", "turnos": ["Con Kevin.", "Del Banco Popular.", "Le tenemos un crédito preaprobado, por si le interesa."]}
+{"id": "comercial-m1-corto-segurocarro-v00", "guion_id": "comercial-m1-corto-segurocarro", "fuente": "guion", "turnos": ["Con Yuli, buenas tardes.", "De una aseguradora.", "Estamos ofreciendo seguros para carro."]}
+{"id": "comercial-m1-corto-fijo-v00", "guion_id": "comercial-m1-corto-fijo", "fuente": "guion", "turnos": ["Con Daniel.", "De la ETB.", "Queremos presentarle nuestros planes de telefonía fija y fibra."]}
+{"id": "comercial-m1-corto-cambiooperador-v00", "guion_id": "comercial-m1-corto-cambiooperador", "fuente": "guion", "turnos": ["Le habla Viviana.", "De WOM.", "Para que se pase con su mismo número, le damos un descuento."]}
+{"id": "comercial-m1-corto-ingles-v00", "guion_id": "comercial-m1-corto-ingles", "fuente": "guion", "turnos": ["Con Adriana.", "Del instituto de idiomas.", "Es por una beca para estudiar inglés."]}
+{"id": "comercial-m1-corto-tarjeta-v00", "guion_id": "comercial-m1-corto-tarjeta", "fuente": "guion", "turnos": ["Con Óscar.", "De Bancolombia.", "Lo llamo a ofrecerle una tarjeta de crédito sin cuota de manejo."]}
+{"id": "comercial-m1-corto-funeraria-v00", "guion_id": "comercial-m1-corto-funeraria", "fuente": "guion", "turnos": ["Habla Liliana.", "De la funeraria.", "Quiero presentarle el plan exequial para la familia."]}
+{"id": "comercial-m1-corto-catalogo-v00", "guion_id": "comercial-m1-corto-catalogo", "fuente": "guion", "turnos": ["Con Rubén.", "De un almacén.", "Para contarle de las promociones de diciembre."]}
+{"id": "comercial-m1-corto-medicina-v00", "guion_id": "comercial-m1-corto-medicina", "fuente": "guion", "turnos": ["Con Juliana.", "De medicina prepagada.", "Le quiero explicar los beneficios de afiliarse."]}
+{"id": "comercial-m1-corto-celular-v00", "guion_id": "comercial-m1-corto-celular", "fuente": "guion", "turnos": ["Buenas, con Fredy.", "De Tigo.", "Usted aplica para un celular nuevo a cuotas con su plan."]}
+{"id": "cobranza-c1-corto-planmora-v00", "guion_id": "cobranza-c1-corto-planmora", "fuente": "guion", "turnos": ["Con Rocío.", "De Tigo.", "Su plan está en mora, es para recordarle el pago."]}
+{"id": "cobranza-c1-corto-facturas-v00", "guion_id": "cobranza-c1-corto-facturas", "fuente": "guion", "turnos": ["Con Héctor.", "De Claro.", "Tiene dos facturas sin pagar."]}
+{"id": "cobranza-c1-corto-credito-v00", "guion_id": "cobranza-c1-corto-credito", "fuente": "guion", "turnos": ["Habla Yaneth.", "Del Banco de Bogotá.", "Lo llamo por el saldo vencido de su crédito."]}
+{"id": "cobranza-c1-corto-descuento-v00", "guion_id": "cobranza-c1-corto-descuento", "fuente": "guion", "turnos": ["Con Mauricio.", "De la casa de cobranza.", "Le ofrecemos un descuento para que se ponga al día con la deuda."]}
+{"id": "cobranza-c1-corto-cooperativa-v00", "guion_id": "cobranza-c1-corto-cooperativa", "fuente": "guion", "turnos": ["Con Elsa.", "De la cooperativa.", "Es por la cuota de este mes que no ha entrado."]}
+{"id": "cobranza-c1-corto-acueducto-v00", "guion_id": "cobranza-c1-corto-acueducto", "fuente": "guion", "turnos": ["Con Fabio.", "Del acueducto.", "Tiene un recibo vencido y le pueden suspender el servicio."]}
+{"id": "cobranza-c1-corto-abogados-v00", "guion_id": "cobranza-c1-corto-abogados", "fuente": "guion", "turnos": ["Con la doctora Pilar.", "De una firma de abogados.", "Por una obligación que está en cobro jurídico."]}
+{"id": "cobranza-c1-corto-almacen-v00", "guion_id": "cobranza-c1-corto-almacen", "fuente": "guion", "turnos": ["Con Sergio.", "Del almacén.", "Para saber cuándo va a abonar a lo del televisor."]}
+{"id": "cobranza-c1-corto-tarjeta-v00", "guion_id": "cobranza-c1-corto-tarjeta", "fuente": "guion", "turnos": ["Con Claudia.", "De Davivienda.", "Es por el pago mínimo de la tarjeta, que se le venció."]}
+{"id": "cobranza-c1-corto-arriendo-v00", "guion_id": "cobranza-c1-corto-arriendo", "fuente": "guion", "turnos": ["Con Nelson.", "De la inmobiliaria.", "Es por el arriendo, que lleva un mes atrasado."]}
+{"id": "cobranza-c1-corto-universidad-v00", "guion_id": "cobranza-c1-corto-universidad", "fuente": "guion", "turnos": ["Habla Mireya.", "De la universidad.", "Le falta pagar la matrícula de este semestre."]}
+{"id": "cobranza-c1-corto-referencia-v00", "guion_id": "cobranza-c1-corto-referencia", "fuente": "guion", "turnos": ["Con Arturo.", "De cartera.", "Usted quedó de referencia de una persona que nos debe, ¿le puede avisar?"]}
+{"id": "estafa-e1-corto-codigo-v00", "guion_id": "estafa-e1-corto-codigo", "fuente": "guion", "turnos": ["Con Andrés.", "Del área de seguridad del banco.", "Le va a llegar un código y necesito que me lo diga."]}
+{"id": "estafa-e1-corto-clave-v00", "guion_id": "estafa-e1-corto-clave", "fuente": "guion", "turnos": ["Le habla Carolina.", "De Davivienda.", "Su cuenta quedó bloqueada, me confirma la clave para activarla."]}
+{"id": "estafa-e3-corto-aplicacion-v00", "guion_id": "estafa-e3-corto-aplicacion", "fuente": "guion", "turnos": ["Con Cristian.", "De soporte técnico.", "Su celular tiene un virus, tiene que bajar una aplicación para que yo entre a revisarlo."]}
+{"id": "estafa-e4-corto-linea-v00", "guion_id": "estafa-e4-corto-linea", "fuente": "guion", "turnos": ["Con Paula.", "De Claro.", "Vamos a actualizar su línea, dígame el código que le mandamos."]}
+{"id": "estafa-e5-corto-aduana-v00", "guion_id": "estafa-e5-corto-aduana", "fuente": "guion", "turnos": ["Con el supervisor.", "De la aduana.", "Su paquete está retenido y tiene que pagar una multa hoy mismo."]}
+{"id": "estafa-e6-corto-dian-v00", "guion_id": "estafa-e6-corto-dian", "fuente": "guion", "turnos": ["Con el funcionario Rojas.", "De la DIAN.", "Tiene un embargo, pero si consigna ya se lo levantamos."]}
+{"id": "estafa-e8-corto-premio-v00", "guion_id": "estafa-e8-corto-premio", "fuente": "guion", "turnos": ["Habla Diana.", "De la promoción de Éxito.", "Se ganó una moto, solo tiene que consignar los impuestos."]}
+{"id": "estafa-e9-corto-sobrino-v00", "guion_id": "estafa-e9-corto-sobrino", "fuente": "guion", "turnos": ["Soy su sobrino, ¿no me conoce la voz?", "Me cogió la policía, necesito que me consigne y no le diga a mi mamá."]}
+{"id": "estafa-e10-corto-vacuna-v00", "guion_id": "estafa-e10-corto-vacuna", "fuente": "guion", "turnos": ["No importa quién habla.", "De las autodefensas.", "O colabora con la cuota o le pasa algo a su familia."]}
+{"id": "estafa-e6-corto-fiscalia-v00", "guion_id": "estafa-e6-corto-fiscalia", "fuente": "guion", "turnos": ["Con el fiscal Herrera.", "De la Fiscalía.", "Tiene una orden de captura, para cancelarla hay que hacer un pago."]}
+{"id": "estafa-e12-corto-subsidio-v00", "guion_id": "estafa-e12-corto-subsidio", "fuente": "guion", "turnos": ["Con Gladys.", "De Prosperidad Social.", "Salió beneficiada de un subsidio, necesito la foto de la cédula y lo de la inscripción."]}
+{"id": "estafa-e15-corto-desembolso-v00", "guion_id": "estafa-e15-corto-desembolso", "fuente": "guion", "turnos": ["Con Ricardo.", "De una financiera.", "Su crédito ya está aprobado, solo falta que consigne el seguro para desembolsarlo."]}
+{"id": "estafa-e14-corto-empleo-v00", "guion_id": "estafa-e14-corto-empleo", "fuente": "guion", "turnos": ["Con recursos humanos.", "De una empresa de logística.", "Ya quedó seleccionado, debe pagar los exámenes por Nequi hoy."]}
+{"id": "estafa-e11-corto-deuda-v00", "guion_id": "estafa-e11-corto-deuda", "fuente": "guion", "turnos": ["Con el abogado Peña.", "De cobro jurídico.", "Si no transfiere ahora a esta cuenta personal, mañana lo embargan."]}
+{"id": "legitima-l2-corto-entrega-v00", "guion_id": "legitima-l2-corto-entrega", "fuente": "guion", "turnos": ["Con Wilmer.", "De Servientrega.", "Traigo un paquete, ¿hay alguien en la casa?"]}
+{"id": "legitima-l2-corto-mascota-v00", "guion_id": "legitima-l2-corto-mascota", "fuente": "guion", "turnos": ["Con Sofía.", "De la veterinaria.", "Es para entregarle el perrito, que ya salió del baño."]}
+{"id": "legitima-l2-corto-domicilio-v00", "guion_id": "legitima-l2-corto-domicilio", "fuente": "guion", "turnos": ["Con el domiciliario.", "De Rappi.", "Estoy abajo con el pedido."]}
+{"id": "legitima-l3-corto-cita-v00", "guion_id": "legitima-l3-corto-cita", "fuente": "guion", "turnos": ["Habla Marcela.", "De la clínica.", "Para confirmar la cita del jueves."]}
+{"id": "legitima-l3-corto-examen-v00", "guion_id": "legitima-l3-corto-examen", "fuente": "guion", "turnos": ["Con Inés.", "Del laboratorio.", "Ya están los resultados, puede pasar por ellos."]}
+{"id": "legitima-l5-corto-entrevista-v00", "guion_id": "legitima-l5-corto-entrevista", "fuente": "guion", "turnos": ["Con Natalia.", "De Teleperformance.", "Lo llamo para citarlo a una entrevista de trabajo."]}
+{"id": "legitima-l5-corto-documentos-v00", "guion_id": "legitima-l5-corto-documentos", "fuente": "guion", "turnos": ["Con Jorge.", "De recursos humanos.", "Le falta traer un certificado para firmar el contrato."]}
+{"id": "legitima-l1-corto-asesor-v00", "guion_id": "legitima-l1-corto-asesor", "fuente": "guion", "turnos": ["Con Beatriz.", "De Bancolombia.", "Es para avisarle que ya puede recoger su tarjeta en la oficina."]}
+{"id": "legitima-l1-corto-reclamo-v00", "guion_id": "legitima-l1-corto-reclamo", "fuente": "guion", "turnos": ["Con Leonardo.", "Del Banco Caja Social.", "Le tengo respuesta al reclamo que puso la semana pasada."]}
+{"id": "legitima-l4-corto-tia-v00", "guion_id": "legitima-l4-corto-tia", "fuente": "guion", "turnos": ["Soy la tía Amparo.", "De nada, es personal, soy familiar.", "Dígale que me devuelva la llamada cuando pueda."]}
+{"id": "legitima-l4-corto-colegio-v00", "guion_id": "legitima-l4-corto-colegio", "fuente": "guion", "turnos": ["Con la profesora Luz.", "Del colegio.", "Es que la niña se siente mal y hay que venir por ella."]}
+{"id": "legitima-l4-corto-taller-v00", "guion_id": "legitima-l4-corto-taller", "fuente": "guion", "turnos": ["Con don Hernán.", "Del taller.", "Ya está lista la moto, cuando quiera la recoge."]}
+{"id": "legitima-l4-corto-instalacion-v00", "guion_id": "legitima-l4-corto-instalacion", "fuente": "guion", "turnos": ["Con el técnico.", "De Movistar.", "Voy para la instalación del internet que pidió, ¿a qué hora está?"]}
+{"id": "legitima-l4-corto-reunion-v00", "guion_id": "legitima-l4-corto-reunion", "fuente": "guion", "turnos": ["Con Felipe, del trabajo.", "De la oficina.", "La reunión de mañana se corrió para las diez."]}
+{"id": "encuesta-s1-corto-dane-v00", "guion_id": "encuesta-s1-corto-dane", "fuente": "guion", "turnos": ["Con Ángela.", "Del DANE.", "Estamos haciendo una encuesta de hogares."]}
+{"id": "encuesta-s1-corto-operador-v00", "guion_id": "encuesta-s1-corto-operador", "fuente": "guion", "turnos": ["Con Brayan.", "De Claro.", "Quiero que me califique de uno a diez cómo lo atendieron."]}
+{"id": "encuesta-s1-corto-politica-v00", "guion_id": "encuesta-s1-corto-politica", "fuente": "guion", "turnos": ["Habla Ximena.", "De una firma encuestadora.", "Son unas preguntas sobre las elecciones."]}
+{"id": "encuesta-s1-corto-banco-v00", "guion_id": "encuesta-s1-corto-banco", "fuente": "guion", "turnos": ["Con Germán.", "Del Banco de Occidente.", "Es para saber qué tan satisfecho está con el servicio."]}
+{"id": "encuesta-s1-corto-eps-v00", "guion_id": "encuesta-s1-corto-eps", "fuente": "guion", "turnos": ["Con Lorena.", "De la EPS.", "Una encuesta cortica sobre la última consulta."]}
+{"id": "encuesta-s1-corto-tesis-v00", "guion_id": "encuesta-s1-corto-tesis", "fuente": "guion", "turnos": ["Con Samuel.", "De la universidad.", "Estoy haciendo un estudio para mi tesis, son tres preguntas."]}
+{"id": "encuesta-s1-corto-producto-v00", "guion_id": "encuesta-s1-corto-producto", "fuente": "guion", "turnos": ["Con Jimena.", "De un estudio de mercado.", "Queremos saber qué opina de una marca de café, no vendemos nada."]}
+{"id": "encuesta-s1-corto-movilidad-v00", "guion_id": "encuesta-s1-corto-movilidad", "fuente": "guion", "turnos": ["Con Alberto.", "De la alcaldía.", "Es para preguntarle cómo se moviliza en la ciudad."]}
+{"id": "equivocada-x-corto-martha-v00", "guion_id": "equivocada-x-corto-martha", "fuente": "guion", "turnos": ["¿Martha? Ay, no, qué pena, marqué mal."]}
+{"id": "equivocada-x-corto-ferreteria-v00", "guion_id": "equivocada-x-corto-ferreteria", "fuente": "guion", "turnos": ["¿Hablo con la ferretería?", "Ah, no es. Disculpe."]}
+{"id": "equivocada-x-corto-doctor-v00", "guion_id": "equivocada-x-corto-doctor", "fuente": "guion", "turnos": ["Busco al doctor Salazar.", "¿No es el consultorio? Entonces me dieron mal el número."]}
+{"id": "equivocada-x-corto-pedro-v00", "guion_id": "equivocada-x-corto-pedro", "fuente": "guion", "turnos": ["Páseme a Pedro, por favor.", "¿Ahí no vive? Perdón, me equivoqué."]}
+{"id": "equivocada-x-corto-antiguo-v00", "guion_id": "equivocada-x-corto-antiguo", "fuente": "guion", "turnos": ["¿Este no es el celular de Yolanda?", "Ah, lo cambió. Gracias, disculpe."]}
+{"id": "equivocada-x-corto-pizza-v00", "guion_id": "equivocada-x-corto-pizza", "fuente": "guion", "turnos": ["Para pedir una pizza.", "¿No es la pizzería? Uy, perdón."]}
+{"id": "no_identificable-n1-corto-nombre-v00", "guion_id": "no_identificable-n1-corto-nombre", "fuente": "guion", "turnos": ["Con Cristina.", "Es personal.", "Luego lo llamo."]}
+{"id": "no_identificable-n1-corto-nodice-v00", "guion_id": "no_identificable-n1-corto-nodice", "fuente": "guion", "turnos": ["No le puedo decir.", "Después llamo."]}
+{"id": "no_identificable-n1-corto-cortada-v00", "guion_id": "no_identificable-n1-corto-cortada", "fuente": "guion", "turnos": ["Aló, sí, con…", "De la…"]}
+{"id": "no_identificable-n1-corto-soloempresa-v00", "guion_id": "no_identificable-n1-corto-soloempresa", "fuente": "guion", "turnos": ["Con Iván.", "De una empresa."]}
+{"id": "no_identificable-n1-corto-queesesto-v00", "guion_id": "no_identificable-n1-corto-queesesto", "fuente": "guion", "turnos": ["¿Quién me habla?", "¿Una máquina? No, gracias."]}
+{"id": "no_identificable-n1-corto-noseoye-v00", "guion_id": "no_identificable-n1-corto-noseoye", "fuente": "guion", "turnos": ["Aló, no le escucho.", "Se está cortando."]}

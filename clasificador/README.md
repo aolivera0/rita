@@ -41,7 +41,10 @@ resultados/ ◄──evaluar── particion.json (+ .lock) ◄──particionar
    categoría. Cada uno tiene 3 variaciones (`fuente: llm:claude-opus-5.5`): una corta de 2
    turnos, una larga de 6 y una menos obvia, para que el largo no delate la categoría (un
    árbol que solo mira el largo baja de F1 0,40 sobre los guiones a 0,28 con las
-   variaciones). La partición ya está en `particion.json`, sin congelar. En total hay 560 conversaciones listas para etiquetar. El equipo debe
+   variaciones). Además hay 72 guiones cortos
+   (`…-corto-…`), sin variaciones: tres respuestas de pocas palabras a las preguntas de Rita,
+   como en las llamadas reales de prueba. La partición ya está en `particion.json`, sin
+   congelar. En total hay 212 guiones y 632 conversaciones listas para etiquetar. El equipo debe
    revisarlas, corregir lo que no suene real y agregar guiones propios (llamadas que hayan
    recibido). Se prefieren más guiones con pocas variaciones que pocos guiones con muchas:
    lo que hace confiable la prueba es el número de guiones distintos.
@@ -167,10 +170,27 @@ cambio de dejar sin decidir 33 % de las llamadas. Con 80 % bajan a 10 %, pero qu
 decidir 59 %. **Es una decisión de diseño que el equipo debe discutir**: se cambia con
 `UMBRAL` en `entrenar.py`.
 
-**Resultado con entrenamiento + validación** (validación cruzada por guion, 114 guiones):
-legítimas mal marcadas 20 % (36 % sin umbral), legítimas por revisar 33 %, estafas
-detectadas 92 % y F1 macro 0,82. **No cumple la meta de 5 %.** C y la temperatura se
-escogen con esas mismas predicciones, así que las cifras son algo optimistas.
+**Resultado con entrenamiento + validación** (validación cruzada por guion, 172 guiones):
+legítimas mal marcadas 20 % (33 % sin umbral), legítimas por revisar 28 %, estafas
+detectadas 86 % y F1 macro 0,84. **No cumple la meta de 5 %.** C y la temperatura se
+escogen con esas mismas predicciones, así que las cifras son algo optimistas. La tabla de
+arriba es anterior a los guiones cortos.
+
+**Guiones cortos.** En una llamada real, «Quiero ofrecerle un plan de telefonía móvil» salió
+como cobranza con 63 %: había pocos guiones comerciales, y «plan» y «telefonía» aparecían más
+en cobranza. Con C y temperatura escogidos dentro de cada pliegue, el efecto de agregarlos es:
+
+| Probado en | | Sin cortos | Con cortos |
+|---|---|---|---|
+| 114 guiones largos (456 conversaciones) | F1 macro | 0,81 | 0,84 |
+| | Legítimas mal marcadas | 22 de 96 | 21 de 96 |
+| | Estafas detectadas | 120 de 136 | 118 de 136 |
+| 58 guiones cortos | F1 macro | 0,82 | 0,81 |
+| | Estafas detectadas | 9 de 11 | 9 de 11 |
+
+Las diferencias son pequeñas para el tamaño de los datos. Los guiones cortos también son
+borrador escrito con IA, y se hicieron después de ver ese error, así que esa llamada ya no
+sirve como prueba.
 
 ## Probar el flujo sin datos reales
 
