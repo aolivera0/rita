@@ -193,8 +193,9 @@ formulario, así que la llamada no se cae.
 - **Kev no está.** Necesita GPU; se prueba aparte en Colab o Kaggle y se conecta con una
   función que devuelva el mismo formato *Clasificación*.
 - **Las pistas son reglas** (expresiones regulares), no preguntas a Kev.
-- **La telefonía por Bluetooth** se probó con un celular simulado y con una llamada real. Con el simulado, quien llama espera ≈ 2,2–2,9 s entre que se calla y oye a Rita: más que la meta de
-  1,5 s.
+- **La telefonía por Bluetooth** se probó con un celular simulado y con cuatro llamadas
+  reales. Quien llama espera 1,9 s de mediana (12 turnos, máximo 2,2 s) entre que se calla y
+  Rita tiene lista la respuesta: más que la meta de 1,5 s.
 - **No hay voz clonada** (descartada por ahora).
 - **El detector de voz es simple** (energía con umbral adaptativo): con ruido de fondo
   fuerte puede cortar mal.
@@ -208,6 +209,7 @@ prototipo/
 │   ├── agente.py            # agente formulario y agente LLM
 │   ├── voz.py               # Whisper y Piper
 │   ├── sesion.py            # una llamada en curso, del navegador o del celular
+│   ├── revision.py          # segunda transcripción, al colgar
 │   ├── telefonia.py         # vigila el celular, contesta y cuelga (D-Bus)
 │   ├── telefono_audio.py    # audio de la llamada y detector de voz (PipeWire, Silero)
 │   ├── clasificador.py      # carga el modelo de ../clasificador y agrega las pistas
