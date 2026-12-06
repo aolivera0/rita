@@ -60,6 +60,7 @@
           <dt>Entidad</dt><dd id="d-entidad" class="vacio">—</dd>
           <dt>Motivo</dt><dd id="d-motivo" class="vacio">—</dd>
         </dl>
+        <div id="nota-dudosos"></div>
       </section>
       <section class="tarjeta">
         <h2>Latencia</h2>
@@ -107,13 +108,15 @@ function burbuja(quien, texto, extra) {
   return b;
 }
 
-function mostrarDatos(d) {
+function mostrarDatos(d, dudosos = []) {
   for (const k of ['nombre', 'entidad', 'motivo']) {
-    const v = d[k];
-    const el = $('d-' + k);
-    el.textContent = v || '—';
-    el.className = v && v !== '(no lo dijo)' ? '' : 'vacio';
+    const plantilla = document.createElement('template');
+    plantilla.innerHTML = Veredicto.dato(d[k], dudosos.includes(k));
+    const nuevo = plantilla.content.firstElementChild;
+    nuevo.id = 'd-' + k;
+    $('d-' + k).replaceWith(nuevo);
   }
+  $('nota-dudosos').innerHTML = Veredicto.notaDudosos(dudosos);
 }
 
 function mediana(xs) {
@@ -251,7 +254,7 @@ async function enviarTurno({ audio, texto }) {
     const d = await pedir(`/api/llamadas/${estado.id}/turno`, { method: 'POST', body: fd });
     propia.textContent = d.transcripcion || '(silencio)';
     propia.classList.remove('pendiente');
-    mostrarDatos(d.datos);
+    mostrarDatos(d.datos, d.dudosos);
     mostrarLatencia(d.tiempos_ms, !audio);
     await hablarRita(d.respuesta, d.audio);
     if (d.terminar) return colgar('rita');
@@ -347,7 +350,7 @@ function pintarResultado(d, id) {
   const c = d.clasificacion;
   $('resultado').innerHTML =
     Veredicto.revision(d.llamada) +
-    Veredicto.bloque(c, { datos: d.llamada.datos, nombres: meta.categorias }) +
+    Veredicto.bloque(c, { datos: d.llamada.datos, dudosos: d.llamada.dudosos, nombres: meta.categorias }) +
     `<div class="seccion"><h3>Pistas</h3>${Veredicto.pistas(c, meta.pistas)}</div>` +
     `<div class="seccion"><h3>Probabilidades del modelo</h3>${Veredicto.barras(c, meta.categorias)}</div>` +
     `<p style="margin:14px 0 0"><a class="boton" href="/panel#${encodeURIComponent(id)}">Ver esta llamada en el panel</a></p>`;
@@ -362,7 +365,7 @@ function esperarRevision(d, id) {
     try { nueva = await pedir('/api/llamadas/' + id); } catch (e) { if (e.status === 404) return; }
     if (nueva.llamada.revision?.estado !== 'pendiente') {
       pintarResultado(nueva, id);
-      mostrarDatos(nueva.llamada.datos);
+      mostrarDatos(nueva.llamada.datos, nueva.llamada.dudosos);
     } else esperarRevision(nueva, id);
   }, 2000);
 }

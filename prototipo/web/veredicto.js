@@ -27,6 +27,25 @@ const Veredicto = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pct = v => Math.round(v * 100) + ' %';
+  const NO_DIJO = '(no lo dijo)';
+  const AVISO_DUDOSO = 'Whisper no lo entendió con seguridad: confírmalo en la transcripción.';
+
+  /** Nombre y entidad en una línea; los dudosos llevan «(?)». */
+  function quien(datos, dudosos = [], sep = ', ') {
+    if (!datos) return '';
+    return ['nombre', 'entidad'].filter(k => datos[k] && datos[k] !== NO_DIJO)
+      .map(k => datos[k] + (dudosos.includes(k) ? ' (?)' : '')).join(sep);
+  }
+
+  /** Un dato de una lista <dl class="datos">, con su marca si quedó dudoso. */
+  function dato(v, dudoso) {
+    if (!v || v === NO_DIJO) return `<dd class="vacio">${v ? 'No lo dijo' : '—'}</dd>`;
+    return `<dd>${esc(v)}${dudoso ? ` <span class="chip dudoso" title="${AVISO_DUDOSO}">dudoso</span>` : ''}</dd>`;
+  }
+
+  function notaDudosos(dudosos = []) {
+    return dudosos.length ? `<p class="pequeno suave nota-dudosos">Dudoso: ${AVISO_DUDOSO}</p>` : '';
+  }
 
   function razon(c) {
     const si = Object.entries(c.pistas).filter(([, v]) => v >= 0.5).map(([k]) => RAZONES[k] || k);
@@ -48,7 +67,7 @@ const Veredicto = (() => {
   }
 
   /** Bloque principal: qué tipo de llamada fue y por qué. */
-  function bloque(c, { datos, corregida, nombres } = {}) {
+  function bloque(c, { datos, dudosos, corregida, nombres } = {}) {
     const etiqueta = corregida || c.etiqueta;
     const revisar = !corregida && c.revisar;
     const estafa = etiqueta === 'estafa';
@@ -56,14 +75,14 @@ const Veredicto = (() => {
     const tono = !revisar ? (TONO[etiqueta] || 'neutro') : estafa ? 'ambar' : 'neutro';
     const detalle = !revisar ? razon(c)
       : `Rita no está segura. Lo más parecido es «${(nombres || {})[etiqueta] || TITULOS[etiqueta] || etiqueta}»; revisa la transcripción.`;
-    const quien = datos ? [datos.nombre, datos.entidad].filter(v => v && v !== '(no lo dijo)').join(', ') : '';
+    const nombreEntidad = quien(datos, dudosos);
     const meta = corregida
       ? `Corregida por el usuario · el modelo dijo «${esc((nombres || {})[c.etiqueta] || c.etiqueta)}» con ${pct(c.confianza)} de confianza`
       : `Confianza del modelo: ${pct(c.confianza)}`;
     return `<div class="veredicto tono-${tono}">
       <p class="veredicto-titulo">${esc(titulo)}</p>
       ${corregida ? '' : `<p class="veredicto-razon">${esc(detalle)}</p>`}
-      <p class="veredicto-meta">${meta}${quien ? ` · ${esc(quien)}` : ''}</p>
+      <p class="veredicto-meta">${meta}${nombreEntidad ? ` · ${esc(nombreEntidad)}` : ''}</p>
     </div>`;
   }
 
@@ -83,5 +102,6 @@ const Veredicto = (() => {
     return c.revisar ? (c.etiqueta === 'estafa' ? 'revisar_estafa' : 'revisar') : c.etiqueta;
   }
 
-  return { bloque, revision, visible, pistas, barras, esc, TITULOS };
+  return { bloque, revision, visible, pistas, barras, esc, quien, dato, notaDudosos, AVISO_DUDOSO,
+           TITULOS };
 })();
