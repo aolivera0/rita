@@ -11,7 +11,10 @@ Archivos de un directorio de datos (por defecto `clasificador/datos/`):
   su `guion_id`; un guion escrito a mano también puede ser su propia conversación.
     {"id": "estafa-banco-01-v03", "guion_id": "estafa-banco-01", "fuente": "llm:modelo",
      "turnos": ["...", "..."]}
-- `etiquetas/<anotador>.csv`: lo que etiquetó cada integrante (id, etiqueta, dudosa, notas).
+- `etiquetas/<anotador>.csv`: lo que etiquetó cada integrante (codigo, texto, etiqueta, dudosa,
+  notas). `codigo` es un código opaco de la conversación: el `id` delata la categoría del
+  guion («estafa-e1-…») y el etiquetado debe ser a ciegas. Las hojas viejas con `id` también
+  se leen.
 - `etiquetas_finales.csv`: la etiqueta acordada de cada conversación (id, etiqueta).
 - `particion.json` y `particion.lock`: a qué conjunto va cada guion, y la huella del de prueba.
 - `transcripciones.jsonl` (opcional): {"id": ..., "texto": ...} con lo que entendió Whisper.
@@ -22,6 +25,7 @@ Los turnos son SOLO lo que dice quien llama.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 
@@ -59,6 +63,18 @@ def escribir_jsonl(ruta: Path, filas: list[dict]) -> None:
     with ruta.open("w", encoding="utf-8") as f:
         for fila in filas:
             f.write(json.dumps(fila, ensure_ascii=False) + "\n")
+
+
+def codigo(cid: str) -> str:
+    """Código opaco y estable de una conversación, para las hojas de etiquetado."""
+    return "c" + hashlib.sha1(cid.encode()).hexdigest()[:7]
+
+
+def id_de_fila(fila: dict, por_codigo: dict[str, str]) -> str | None:
+    """El id real de una fila de hoja de etiquetado o de resoluciones (con `codigo` o `id`)."""
+    if fila.get("codigo"):
+        return por_codigo.get(fila["codigo"])
+    return fila.get("id")
 
 
 def leer_csv(ruta: Path) -> list[dict]:
@@ -119,11 +135,15 @@ def validar(directorio: Path = DATOS) -> list[str]:
             errores.append(f"{donde}: el guion {c.get('guion_id')!r} no está en guiones.jsonl")
         errores += _turnos_validos(c.get("turnos"), donde)
 
+    por_codigo = {codigo(c): c for c in ids}
+    if len(por_codigo) != len(ids):
+        errores.append("dos conversaciones tienen el mismo código opaco: alarguen codigo()")
     for ruta in sorted((directorio / "etiquetas").glob("*.csv")):
         for i, fila in enumerate(leer_csv(ruta), 2):
-            if fila.get("id") not in ids:
-                errores.append(f"etiquetas/{ruta.name}:{i}: id desconocido {fila.get('id')!r}")
-            et = fila.get("etiqueta", "")
+            if id_de_fila(fila, por_codigo) not in ids:
+                errores.append(f"etiquetas/{ruta.name}:{i}: conversación desconocida "
+                               f"{fila.get('codigo') or fila.get('id')!r}")
+            et = fila.get("etiqueta", "").lower()
             if et and et not in CATEGORIAS and et != DESCARTAR:
                 errores.append(f"etiquetas/{ruta.name}:{i}: etiqueta desconocida {et!r}")
     return errores
