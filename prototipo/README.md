@@ -130,6 +130,22 @@ hubo en `cortes_audio`). Y la voz llega en banda angosta (hasta unos 3,5 kHz), q
 Whisper peor entiende: si no está seguro del motivo (confianza menor que −0,6), Rita pide
 repetirlo una vez. Esa confianza no siempre avisa: también hay errores con −0,35.
 
+**Con llamadas reales.** 9 frases de 3 llamadas grabadas con `RITA_GRABAR=1` (34 palabras;
+entre corchetes, intervalo de 95 % por remuestreo de frases):
+
+| | `small` (en vivo) | turbo (al colgar) |
+|---|---|---|
+| Error de palabras | 44 % [26–61 %] | 18 % [3–32 %] |
+| Frases exactas | 2 de 9 | 5 de 9 |
+| Nombres exactos | 2 de 3 | 3 de 3 |
+| Entidades exactas | 0 de 3 | 0 de 3 |
+
+Turbo acierta los nombres y casi todo el motivo, pero ninguno de los dos acierta las empresas:
+una marca poco conocida sale como «contacto» o «contactos» y «Movistar» como «Bancolombia» (`small`, copiado
+de la lista) o «Monistar» (turbo). Lo que Rita entendió en esas llamadas, con el código de
+entonces, tenía 53 % de error. Son muy pocas frases: hace falta
+grabar más llamadas, de personas distintas, para una cifra que valga.
+
 **Revisión al colgar.** Whisper large-v3-turbo se equivoca menos, pero es muy lento para
 conversar, así que se usa al colgar, en segundo plano: vuelve a transcribir cada frase y
 corrige la transcripción, los datos y la clasificación. El panel muestra lo que Rita había
@@ -144,6 +160,23 @@ entendido en vivo. En las mismas 60 frases, con banda angosta y mucho ruido:
 ```bash
 .venv/bin/python descargar_modelos.py --revision   # 814 MB; sin esto, no se revisa
 ```
+
+**Datos dudosos.** El panel marca «dudoso» el nombre, la entidad o el motivo que salió de una
+frase que Whisper no entendió con seguridad, para que quien revisa no se fíe de él. Una frase es
+dudosa si su confianza es menor que −0,5 o si Whisper escribió un nombre de la lista de ayuda
+que no aparece al volver a transcribirla sin la lista: con audio malo tiende a copiar el primer
+ejemplo, como «De Bancolombia» cuando dijeron «De Movistar». Esa segunda transcripción cuesta
+cerca de 1 s con `small`, así que en vivo solo se mira la confianza y la copia se busca en la
+revisión al colgar. Medido con `small` en 62 frases (56 sintéticas y 6 de llamadas reales; 30
+mal entendidas, 3 de ellas copias de la lista):
+
+| | Mal entendidas marcadas | Copias marcadas | Bien entendidas marcadas |
+|---|---|---|---|
+| Solo confianza (en vivo) | 13 de 30 | 2 de 3 | 2 de 32 |
+| Confianza y copia (al colgar) | 14 de 30 | 3 de 3 | 2 de 32 |
+
+Las copias son raras: la lista ayuda más de lo que confunde, así que se dejó. La marca avisa de
+menos de la mitad de los errores, porque Whisper también se equivoca muy seguro.
 
 El audio de la llamada queda en memoria hasta que termina la revisión y no se guarda en disco.
 La revisión espera si hay otra llamada y usa unos 1,5 GB de memoria mientras corre. Con el

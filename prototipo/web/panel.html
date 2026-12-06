@@ -89,7 +89,7 @@ async function cargar({ sinMover } = {}) {
   $('vacio').classList.toggle('oculto', filas.length > 0);
   $('lista').innerHTML = filas.map(f => {
     const l = f.llamada, c = f.clasificacion, et = Veredicto.visible(c, f.etiqueta_usuario);
-    const quien = [l.datos.nombre, l.datos.entidad].filter(v => v && v !== '(no lo dijo)').join(' · ') || 'Sin datos';
+    const quien = Veredicto.quien(l.datos, l.dudosos, ' · ') || 'Sin datos';
     return `<button class="item" data-id="${esc(l.id)}">
       <strong>${esc(l.numero)}</strong><span class="chip ${et}">${esc(nombre(et))}</span>
       <span class="suave pequeno">${esc(quien)}</span>
@@ -120,8 +120,13 @@ function verDetalle(id, { sinMover } = {}) {
     b.setAttribute('aria-current', sel ? 'true' : 'false');
   });
   const l = f.llamada, c = f.clasificacion;
+  const notas = t => [
+    t.dudosa ? 'Dudosa' : '',
+    t.copiado ? `«${esc(t.copiado)}» puede venir de la lista de ejemplos, no del audio` : '',
+    t.en_vivo !== undefined ? `En vivo entendió: «${esc(t.en_vivo || 'nada')}»` : '',
+  ].filter(Boolean).map(n => ' · ' + n).join('');
   const turnos = l.turnos.map(t =>
-    `<div class="burbuja ${t.hablante}">${esc(t.texto || '(silencio)')}<small>${t.hablante === 'rita' ? 'Rita' : 'Quien llama'} · ${t.t} s${t.en_vivo !== undefined ? ` · En vivo entendió: «${esc(t.en_vivo || 'nada')}»` : ''}</small></div>`).join('');
+    `<div class="burbuja ${t.hablante}">${esc(t.texto || '(silencio)')}<small>${t.hablante === 'rita' ? 'Rita' : 'Quien llama'} · ${t.t} s${notas(t)}</small></div>`).join('');
   const opciones = ['', ...Object.keys(meta.categorias)].map(k =>
     `<option value="${k}" ${k === (f.etiqueta_usuario || '') ? 'selected' : ''}>${k ? esc(nombre(k)) : 'Sin corregir'}</option>`).join('');
   const mediana = xs => {
@@ -130,15 +135,17 @@ function verDetalle(id, { sinMover } = {}) {
     return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
   };
   const med = mediana(l.latencias_ms), tot = mediana(l.latencias_totales_ms);
-  const dato = v => v && v !== '(no lo dijo)' ? `<dd>${esc(v)}</dd>` : `<dd class="vacio">${v ? 'No lo dijo' : '—'}</dd>`;
+  const dudosos = l.dudosos || [];
+  const dato = k => Veredicto.dato(l.datos[k], dudosos.includes(k));
 
   $('detalle').innerHTML =
     `<button class="secundario volver" type="button" id="volver">${FLECHA}Llamadas</button>
      <div class="cabecera-detalle"><h2 class="titulo-detalle">${esc(l.numero)}</h2>
        <p class="suave pequeno">${fecha(l.inicio)}</p></div>` +
-    Veredicto.bloque(c, { datos: l.datos, corregida: f.etiqueta_usuario, nombres: meta.categorias }) +
+    Veredicto.bloque(c, { datos: l.datos, dudosos, corregida: f.etiqueta_usuario, nombres: meta.categorias }) +
     `<div class="seccion"><h3>Lo que Rita averiguó</h3><dl class="datos">
-       <dt>Nombre</dt>${dato(l.datos.nombre)}<dt>Entidad</dt>${dato(l.datos.entidad)}<dt>Motivo</dt>${dato(l.datos.motivo)}</dl></div>
+       <dt>Nombre</dt>${dato('nombre')}<dt>Entidad</dt>${dato('entidad')}<dt>Motivo</dt>${dato('motivo')}</dl>
+       ${Veredicto.notaDudosos(dudosos)}</div>
      <div class="seccion"><h3>Pistas</h3>${Veredicto.pistas(c, meta.pistas)}</div>
      <div class="seccion"><h3>Probabilidades del modelo</h3>${Veredicto.barras(c, meta.categorias)}</div>
      <div class="seccion"><h3>Transcripción</h3>${Veredicto.revision(l)}<div class="chat">${turnos}</div></div>

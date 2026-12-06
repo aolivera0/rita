@@ -54,7 +54,7 @@ Llamada desconocida ──► celular ──► Bluetooth (el PC es el manos lib
 3. **Clasifica al colgar** en estafa, comercial, cobranza, encuesta, legítima, equivocada o no
    identificable. Si la confianza no llega a 60 %, no afirma la etiqueta: la deja «por revisar».
 4. **Revisa la transcripción** en segundo plano con un modelo más grande y corrige el texto, los
-   datos y la etiqueta.
+   datos y la etiqueta. Marca como «dudoso» el dato que salió de una frase poco clara.
 5. **Muestra todo en el panel:** transcripción, datos, confianza, pistas, corrección de la etiqueta,
    borrado, lista de números con su riesgo y exportación a CSV.
 
@@ -108,10 +108,15 @@ eligió con esas mismas predicciones. Como las variaciones de un guion se parece
 | Espera de quien llama, 12 turnos en 4 llamadas reales | mediana 1,9 s, máximo 2,2 s (meta: 1,5 s) |
 | Error de palabras en vivo, `small` | 27 % |
 | Error de palabras al colgar, `large-v3-turbo` | 19 %, unos 4 s por frase |
+| Error de palabras en 9 frases de 3 llamadas reales | `small` 44 % [26–61 %], turbo 18 % [3–32 %] |
 
-El error de palabras es de 60 frases cortas sintéticas con audio de teléfono ruidoso. Con voces
-reales hay muy pocos datos para dar una cifra. Todavía se equivoca con nombres y marcas poco
-comunes y, cuando duda, puede escribir una empresa de la lista que recibe como ayuda.
+Las dos primeras cifras de error son de 60 frases cortas sintéticas con audio de teléfono
+ruidoso. En las llamadas reales `small` se equivoca bastante más que con las sintéticas y turbo
+casi igual; son solo 34 palabras, así que los intervalos son anchos. Todavía se equivoca con nombres y marcas poco
+comunes y, cuando duda, puede escribir una empresa de la lista que recibe como ayuda. Para eso
+el panel marca «dudoso» el dato que salió de una frase con poca confianza o copiada de esa lista:
+en 62 frases marca 14 de los 30 errores (las 3 copias) y 2 de las 32 bien entendidas. Ver
+[`prototipo/`](prototipo/#llamadas-reales-del-celular-bluetooth).
 
 ### Cómo correrlo
 

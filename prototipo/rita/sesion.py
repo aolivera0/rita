@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import db, revision, voz
-from .agente import nuevo_agente
+from .agente import NO_LO_DIJO, nuevo_agente
 from .telefono_audio import quitar_cortes
 
 
@@ -48,6 +48,7 @@ class Sesion:
             "fin": None,
             "turnos": [{"hablante": "rita", "texto": self.saludo, "t": 0.0}],
             "datos": self.agente.datos,
+            "dudosos": [],  # datos sacados de frases que Whisper no entendió con seguridad
             "latencias_ms": [],
             "cortes_audio": 0,  # silencios que el Bluetooth metió en mitad de la voz
             "agente": self.agente.tipo,
@@ -61,12 +62,14 @@ class Sesion:
         """Procesa lo que dijo quien llama y devuelve la respuesta de Rita con su audio."""
         t = time.perf_counter()
         self.ultimo_turno = time.time()
+        oido = None
         if audio is not None:
             limpio = audio
             if self.llamada["canal"] == "telefono":
                 limpio, cortes = quitar_cortes(audio)
                 self.llamada["cortes_audio"] += cortes
-            texto, confianza = voz.transcribir_con_confianza(limpio, self.agente.preguntado)
+            oido = voz.transcribir_con_confianza(limpio, self.agente.preguntado)
+            texto = oido.texto
         texto = (texto or "").strip()
         asr_ms = int((time.perf_counter() - t) * 1000)
 
@@ -77,8 +80,9 @@ class Sesion:
             self._frases.append(revision.Frase(len(self.llamada["turnos"]), self.agente.preguntado, limpio))
 
         t = time.perf_counter()
+        antes = dict(self.agente.datos)
         # Si el motivo se entendió mal, se pide repetir una vez antes de darlo por dicho.
-        if (audio is not None and texto and confianza < CONFIANZA_MIN and not self._repitio
+        if (oido and texto and oido.confianza < CONFIANZA_MIN and not self._repitio
                 and self.agente.preguntado == "motivo"):
             self._repitio = True
             respuesta = REPETIR
@@ -92,7 +96,14 @@ class Sesion:
         total = asr_ms + agente_ms + tts_ms
 
         momento = round(time.time() - self._t0, 1)
-        self.llamada["turnos"].append({"hablante": "llamante", "texto": texto, "t": momento})
+        dicho = {"hablante": "llamante", "texto": texto, "t": momento}
+        if oido:
+            dicho["confianza"] = round(oido.confianza, 2)
+            dicho["dudosa"] = oido.dudosa
+            if oido.dudosa:
+                self.llamada["dudosos"] += [c for c, v in self.agente.datos.items()
+                                            if v != antes[c] and v != NO_LO_DIJO]
+        self.llamada["turnos"].append(dicho)
         self.llamada["turnos"].append({"hablante": "rita", "texto": respuesta, "t": momento})
         self.llamada["latencias_ms"].append(total)
         self.llamada["datos"] = self.agente.datos
@@ -101,6 +112,7 @@ class Sesion:
             "respuesta": respuesta,
             "audio": wav,
             "datos": self.agente.datos,
+            "dudosos": self.llamada["dudosos"],
             "terminar": self.agente.terminada,
             "tiempos_ms": {"voz_a_texto": asr_ms, "agente": agente_ms, "texto_a_voz": tts_ms,
                            "total": total},

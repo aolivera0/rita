@@ -19,6 +19,7 @@ from .clasificador import normalizar
 
 CAMPOS = ("nombre", "entidad", "motivo")
 MAX_TURNOS = 8
+NO_LO_DIJO = "(no lo dijo)"
 
 PREGUNTAS = {
     "nombre": "¿Con quién hablo?",
@@ -172,7 +173,7 @@ class AgenteFormulario:
         self.intentos[siguiente] += 1
         if self.intentos[siguiente] > 2:
             # No insistir para siempre con el mismo dato.
-            self.datos[siguiente] = "(no lo dijo)"
+            self.datos[siguiente] = NO_LO_DIJO
             return self.responder_sin_turno(previo)
         self.preguntado = siguiente
         cortesia = ""
@@ -192,15 +193,23 @@ class AgenteFormulario:
         return previo + PREGUNTAS[faltan[0]]
 
 
-def datos_de(turnos: list[tuple[str, str | None, bool]]) -> dict:
-    """Los datos que el formulario sacaría de una llamada ya transcrita.
+def datos_de(turnos: list[tuple[str, str | None, bool]]) -> tuple[dict, dict[str, int]]:
+    """Los datos que el formulario sacaría de una llamada ya transcrita, y de qué turno salió
+    cada uno (su posición en `turnos`).
 
     Cada turno es (lo que dijo quien llama, lo que Rita había preguntado, si se le pidió
     repetir). Lo que se pidió repetir solo cuenta si la repetición no trajo el dato.
     """
     ag = AgenteFormulario()
+    origen: dict[str, int] = {}
+
+    def anotar(i: int, texto: str) -> None:
+        antes = dict(ag.datos)
+        ag.anotar(texto)
+        origen.update({c: i for c, v in ag.datos.items() if v != antes[c]})
+
     repetidos = []
-    for texto, pregunta, pidio_repetir in turnos:
+    for i, (texto, pregunta, pidio_repetir) in enumerate(turnos):
         ag.turnos += 1
         ag.preguntado = pregunta
         t = normalizar(texto)
@@ -209,13 +218,13 @@ def datos_de(turnos: list[tuple[str, str | None, bool]]) -> dict:
         if RE_DESPEDIDA.search(t) and ag.turnos <= 2 and not ag.datos["entidad"]:
             break
         if pidio_repetir:
-            repetidos.append((texto, pregunta))
+            repetidos.append((i, texto, pregunta))
         else:
-            ag.anotar(texto)
-    for texto, pregunta in repetidos:
+            anotar(i, texto)
+    for i, texto, pregunta in repetidos:
         ag.preguntado = pregunta
-        ag.anotar(texto)
-    return ag.datos
+        anotar(i, texto)
+    return ag.datos, origen
 
 
 SISTEMA = """Eres Rita, la asistente automática que contesta las llamadas de números \
