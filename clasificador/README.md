@@ -60,18 +60,19 @@ resultados/ ◄──evaluar── particion.json (+ .lock) ◄──particionar
    guion entra también como su propia conversación (`-v00`). **Hay que declararlo en el
    informe** (sección de uso de IA).
 
-3. **Etiquetar a ciegas.** Cada uno genera su hoja y la llena en LibreOffice o Google
-   Sheets, sin ver la categoría del guion:
+3. **Etiquetar a ciegas.** Las hojas ya están generadas; los pasos para el equipo están en
+   [ETIQUETAR.md](ETIQUETAR.md). Cada hoja muestra solo un código opaco y el texto de quien
+   llama, no el id (que delata la categoría del guion). Se generaron así:
 
    ```bash
-   python exportar_etiquetado.py --anotador aolivera0 --parte 1/3 --comunes 120
-   python exportar_etiquetado.py --anotador jpastranar --parte 2/3 --comunes 120
-   python exportar_etiquetado.py --anotador dromeroo --parte 3/3 --comunes 120
+   python exportar_etiquetado.py --anotador aolivera0 --parte 1/3 --comunes prueba
+   python exportar_etiquetado.py --anotador jpastranar --parte 2/3 --comunes prueba
+   python exportar_etiquetado.py --anotador dromeroo --parte 3/3 --comunes prueba
    ```
 
-   Las 120 comunes las etiquetan los tres (con ellas se calcula el kappa); el resto se
-   reparte en tercios. Sin `--parte` y `--comunes`, cada uno etiqueta todo (doble
-   etiquetado completo, si hay tiempo).
+   Las comunes son las 118 conversaciones del conjunto de prueba: las etiquetan los tres (con
+   ellas se calcula el kappa) y van primero en cada hoja. El resto se reparte en tercios.
+   Sin `--parte` y `--comunes`, cada uno etiqueta todo (doble etiquetado completo).
 
 4. **Medir el acuerdo y armar las etiquetas finales:**
 
@@ -81,7 +82,7 @@ resultados/ ◄──evaluar── particion.json (+ .lock) ◄──particionar
 
    Escribe `resultados/acuerdo.md` (kappa por par y desacuerdos más frecuentes) y
    `datos/desacuerdos.csv`. Los desacuerdos se discuten entre los tres y la decisión se
-   anota en `datos/resoluciones.csv` (`id,etiqueta,razon`); luego se vuelve a correr.
+   anota en `datos/resoluciones.csv` (`codigo,etiqueta,razon`); luego se vuelve a correr.
    Si un desacuerdo se repite mucho, se aclara la regla en la guía.
 
 5. **Partir por guion** y, cuando ya no vayan a cambiar los datos de prueba, **congelar**:

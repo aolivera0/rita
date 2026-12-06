@@ -6,7 +6,7 @@ Lee `datos/etiquetas/*.csv` (una hoja por integrante) y:
    etiquetaron los dos, y el porcentaje de acuerdo.
 2. Arma `datos/etiquetas_finales.csv`:
    - si todos los que la etiquetaron coinciden, esa etiqueta;
-   - si hay desacuerdo, la de `datos/resoluciones.csv` (id, etiqueta, razon), que el
+   - si hay desacuerdo, la de `datos/resoluciones.csv` (codigo, etiqueta, razon), que el
      equipo llena después de discutir cada caso;
    - si hay desacuerdo sin resolver, queda fuera y aparece en `datos/desacuerdos.csv`.
 3. Escribe el resumen en `resultados/acuerdo.md`.
@@ -23,7 +23,8 @@ from pathlib import Path
 
 from sklearn.metrics import cohen_kappa_score
 
-from rita_clasificador.datos import CATEGORIAS, DATOS, DESCARTAR, RAIZ, escribir_csv, leer_csv, leer_jsonl, texto_llamante
+from rita_clasificador.datos import (CATEGORIAS, DATOS, DESCARTAR, RAIZ, codigo, escribir_csv, id_de_fila,
+                                     leer_csv, leer_jsonl, texto_llamante)
 
 
 def interpretar(k: float) -> str:
@@ -45,11 +46,14 @@ def main() -> int:
         print("No hay hojas en datos/etiquetas/.", file=sys.stderr)
         return 1
 
+    conversaciones = {c["id"]: c for c in leer_jsonl(args.datos / "conversaciones.jsonl")}
+    por_codigo = {codigo(cid): cid for cid in conversaciones}
     etiquetas: dict[str, dict[str, str]] = defaultdict(dict)  # id -> anotador -> etiqueta
     for anotador, filas in hojas.items():
         for f in filas:
-            if f.get("etiqueta"):
-                etiquetas[f["id"]][anotador] = f["etiqueta"]
+            cid = id_de_fila(f, por_codigo)
+            if f.get("etiqueta") and cid:
+                etiquetas[cid][anotador] = f["etiqueta"].strip().lower()
 
     lineas = [f"# Acuerdo entre anotadores", "", f"Generado: {datetime.now():%Y-%m-%d %H:%M}", "",
               "| Anotador | Conversaciones etiquetadas |", "|---|---|"]
@@ -82,8 +86,7 @@ def main() -> int:
         lineas += ["", "## Desacuerdos más frecuentes", "", "| Entre | Veces |", "|---|---|"]
         lineas += [f"| {p} | {n} |" for p, n in pares.most_common(10)]
 
-    resoluciones = {r["id"]: r for r in leer_csv(args.datos / "resoluciones.csv")}
-    conversaciones = {c["id"]: c for c in leer_jsonl(args.datos / "conversaciones.jsonl")}
+    resoluciones = {id_de_fila(r, por_codigo): r for r in leer_csv(args.datos / "resoluciones.csv")}
     cat_guion = {g["guion_id"]: g["categoria"] for g in leer_jsonl(args.datos / "guiones.jsonl")}
 
     finales, desacuerdos = [], []
@@ -95,12 +98,13 @@ def main() -> int:
             finales.append({"id": cid, "etiqueta": resoluciones[cid]["etiqueta"], "origen": "resolucion"})
         else:
             c = conversaciones.get(cid)
-            desacuerdos.append({"id": cid, "texto": texto_llamante(c) if c else "",
+            # Con el código y no el id, para discutirlo sin ver la categoría del guion.
+            desacuerdos.append({"codigo": codigo(cid), "texto": texto_llamante(c) if c else "",
                                 "etiquetas": "; ".join(f"{a}={v}" for a, v in sorted(e.items())),
                                 "etiqueta": "", "razon": ""})
 
     escribir_csv(args.datos / "etiquetas_finales.csv", finales, ["id", "etiqueta", "origen"])
-    escribir_csv(args.datos / "desacuerdos.csv", desacuerdos, ["id", "texto", "etiquetas", "etiqueta", "razon"])
+    escribir_csv(args.datos / "desacuerdos.csv", desacuerdos, ["codigo", "texto", "etiquetas", "etiqueta", "razon"])
 
     utiles = [f for f in finales if f["etiqueta"] in CATEGORIAS]
     por_cat = Counter(f["etiqueta"] for f in utiles)
