@@ -7,13 +7,16 @@ El conjunto de PRUEBA se usa una sola vez, al final: entrena con entrenamiento +
 validación y mide en prueba. Exige --confirmo-prueba, verifica que la prueba congelada no
 haya cambiado y deja constancia en resultados/uso_prueba.log.
 
+Con --transcripciones, se entrena con el texto de los guiones (como el modelo de la app) y
+se evalúa con lo que entendió Whisper: es lo que le llega al clasificador en una llamada.
+
 Para comparar otro modelo (por ejemplo Kev, que corre en Colab), pásenle sus predicciones
 en un CSV con columnas id, etiqueta (o prediccion) y, si las tiene, prob_<categoria>:
     python evaluar.py --predicciones kev_validacion.csv --nombre kev-4b
 
 Ejemplos:
     python evaluar.py
-    python evaluar.py --transcripciones datos/transcripciones.jsonl
+    python evaluar.py --conjunto prueba --confirmo-prueba --transcripciones datos/transcripciones/prueba_small.jsonl
     python evaluar.py --conjunto prueba --confirmo-prueba
 """
 
@@ -29,7 +32,8 @@ from sklearn.pipeline import Pipeline
 
 from particionar import verificar_congelado
 from rita_clasificador import metricas, modelos
-from rita_clasificador.datos import CATEGORIAS, DATOS, RAIZ, ErrorDatos, cargar_dataset, escribir_csv, leer_csv
+from rita_clasificador.datos import (CATEGORIAS, DATOS, RAIZ, ErrorDatos, cargar_dataset, escribir_csv, leer_csv,
+                                    leer_jsonl)
 
 
 def commit_actual() -> str:
@@ -61,12 +65,23 @@ def predicciones_externas(ruta: Path, filas: list[dict]):
     return pred, probs, CATEGORIAS
 
 
+def con_transcripciones(filas: list[dict], ruta: Path, conjunto: str) -> list[dict]:
+    """Cambia el texto de las filas a evaluar por el de Whisper; las de entrenamiento no."""
+    asr = {t["id"]: t["texto"] for t in leer_jsonl(ruta)}
+    faltan = [f["id"] for f in filas if f["conjunto"] == conjunto and f["id"] not in asr]
+    if faltan:
+        raise ErrorDatos(f"{ruta.name} no trae transcripción para {len(faltan)} conversaciones de "
+                         f"{conjunto} (p. ej. {faltan[0]})")
+    return [{**f, "texto": asr[f["id"]]} if f["conjunto"] == conjunto else f for f in filas]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--datos", type=Path, default=DATOS)
     ap.add_argument("--conjunto", choices=["validacion", "prueba"], default="validacion")
     ap.add_argument("--confirmo-prueba", action="store_true")
-    ap.add_argument("--transcripciones", type=Path, help="usar el texto de Whisper en vez del guion")
+    ap.add_argument("--transcripciones", type=Path,
+                    help="evaluar con el texto de Whisper (JSONL id, texto); se entrena igual con el guion")
     ap.add_argument("--predicciones", type=Path, help="CSV de predicciones de otro modelo")
     ap.add_argument("--nombre", default="externo", help="nombre del modelo de --predicciones")
     ap.add_argument("--bootstrap", type=int, default=1000)
@@ -74,7 +89,9 @@ def main() -> int:
     args = ap.parse_args()
 
     try:
-        filas = cargar_dataset(args.datos, args.transcripciones)
+        filas = cargar_dataset(args.datos)
+        if args.transcripciones:
+            filas = con_transcripciones(filas, args.transcripciones, args.conjunto)
     except ErrorDatos as e:
         print(e, file=sys.stderr)
         return 1
@@ -110,7 +127,8 @@ def main() -> int:
     g_ev = [f["guion_id"] for f in evaluacion]
     etiquetas = [c for c in CATEGORIAS if c in set(y_tr) | set(y_ev)]
 
-    salida = args.resultados / f"{datetime.now():%Y-%m-%d_%H%M%S}_{args.conjunto}"
+    sufijo = f"_{args.transcripciones.stem.removeprefix(args.conjunto + '_')}" if args.transcripciones else ""
+    salida = args.resultados / f"{datetime.now():%Y-%m-%d_%H%M%S}_{args.conjunto}{sufijo}"
     (salida / "predicciones").mkdir(parents=True, exist_ok=True)
 
     resultados, extras = {}, {}
@@ -137,7 +155,8 @@ def main() -> int:
         resultados[args.nombre] = metricas.calcular(y_ev, pred, g_ev, etiquetas, probs, clases, args.bootstrap)
         guardar_predicciones(salida, args.nombre, evaluacion, pred, probs, clases)
 
-    fuente = f"transcripciones ({args.transcripciones.name})" if args.transcripciones else "texto del guion"
+    fuente = (f"entrena con el guion, evalúa con transcripciones ({args.transcripciones.name})"
+              if args.transcripciones else "texto del guion")
     reporte = armar_reporte(resultados, extras, args.conjunto, len(entrenamiento), evaluacion, fuente, etiquetas)
     (salida / "reporte.md").write_text(reporte, encoding="utf-8")
     (salida / "metricas.json").write_text(json.dumps(
