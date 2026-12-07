@@ -351,6 +351,7 @@ function pintarResultado(d, id) {
   $('resultado').innerHTML =
     Veredicto.revision(d.llamada) +
     Veredicto.bloque(c, { datos: d.llamada.datos, dudosos: d.llamada.dudosos, nombres: meta.categorias }) +
+    (c.resaltado?.length ? `<div class="seccion"><h3>Lo que más pesó</h3>${Veredicto.frases(c, meta.categorias)}</div>` : '') +
     `<div class="seccion"><h3>Pistas</h3>${Veredicto.pistas(c, meta.pistas)}</div>` +
     `<div class="seccion"><h3>Probabilidades del modelo</h3>${Veredicto.barras(c, meta.categorias)}</div>` +
     `<p style="margin:14px 0 0"><a class="boton" href="/panel#${encodeURIComponent(id)}">Ver esta llamada en el panel</a></p>`;

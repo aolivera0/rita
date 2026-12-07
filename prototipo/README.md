@@ -12,7 +12,8 @@ necesita GPU ni cuentas):
    lenguaje, usa el *agente LLM*.
 4. **Texto a voz** con [Piper](https://github.com/rhasspy/piper): Rita contesta en voz alta.
 5. **Al colgar**, el clasificador del Frente 1 (regresión logística calibrada) da la
-   etiqueta, la confianza, las probabilidades y las pistas de sí o no. Si la confianza no
+   etiqueta, la confianza, las probabilidades, las pistas de sí o no y las palabras que
+   más pesaron (resaltadas en la transcripción). Si la confianza no
    llega a 60 %, Rita no afirma la etiqueta y deja la llamada «por revisar».
 6. **Panel** para celular: llamadas, detalle con transcripción, corrección de etiqueta,
    borrado de registros, lista de números con su riesgo, exportación a CSV, métricas
@@ -225,7 +226,10 @@ formulario, así que la llamada no se cae.
   `etiquetas_finales.csv` o cambien los datos, se reentrena solo al arrancar (~30 s).
 - **Kev no está.** Necesita GPU; se prueba aparte en Colab o Kaggle y se conecta con una
   función que devuelva el mismo formato *Clasificación*.
-- **Las pistas son reglas** (expresiones regulares), no preguntas a Kev.
+- **Las pistas son reglas** (expresiones regulares), no preguntas a Kev. Las palabras
+  resaltadas sí salen del modelo: se quita cada palabra, una a la vez, y se mide cuánto
+  baja el logit de la etiqueta (~20 ms por llamada). Las llamadas guardadas antes de este
+  cambio no tienen resaltado.
 - **La telefonía por Bluetooth** se probó con un celular simulado y con cuatro llamadas
   reales. Quien llama espera 1,9 s de mediana (12 turnos, máximo 2,2 s) entre que se calla y
   Rita tiene lista la respuesta: más que la meta de 1,5 s.

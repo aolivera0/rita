@@ -167,3 +167,8 @@ td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--linea); vertical-ali
 .aviso { background: var(--ambar-suave); color: var(--ambar); border-radius: 10px; padding: 10px 12px;
   font-size: .88rem; margin-bottom: 12px; }
 .oculto { display: none !important; }
+mark.peso { background: color-mix(in srgb, var(--ambar) 30%, transparent); color: inherit;
+  border-radius: 3px; padding: 0 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.frases-peso { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.frases-peso mark.peso { padding: 2px 8px; border-radius: 999px; }
+.texto-resaltado { margin: 0 0 6px; white-space: pre-wrap; }
