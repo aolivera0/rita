@@ -27,6 +27,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import unicodedata
 from pathlib import Path
 
 CATEGORIAS = [
@@ -68,6 +69,12 @@ def escribir_jsonl(ruta: Path, filas: list[dict]) -> None:
 def codigo(cid: str) -> str:
     """Código opaco y estable de una conversación, para las hojas de etiquetado."""
     return "c" + hashlib.sha1(cid.encode()).hexdigest()[:7]
+
+
+def normalizar_etiqueta(etiqueta: str) -> str:
+    """«Legítima », «LEGITIMA» y «legitima» cuentan igual."""
+    t = unicodedata.normalize("NFKD", etiqueta.strip().lower())
+    return "".join(c for c in t if not unicodedata.combining(c))
 
 
 def id_de_fila(fila: dict, por_codigo: dict[str, str]) -> str | None:
@@ -143,7 +150,7 @@ def validar(directorio: Path = DATOS) -> list[str]:
             if id_de_fila(fila, por_codigo) not in ids:
                 errores.append(f"etiquetas/{ruta.name}:{i}: conversación desconocida "
                                f"{fila.get('codigo') or fila.get('id')!r}")
-            et = fila.get("etiqueta", "").lower()
+            et = normalizar_etiqueta(fila.get("etiqueta", ""))
             if et and et not in CATEGORIAS and et != DESCARTAR:
                 errores.append(f"etiquetas/{ruta.name}:{i}: etiqueta desconocida {et!r}")
     return errores
