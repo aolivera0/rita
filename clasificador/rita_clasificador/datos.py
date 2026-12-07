@@ -17,7 +17,8 @@ Archivos de un directorio de datos (por defecto `clasificador/datos/`):
   se leen.
 - `etiquetas_finales.csv`: la etiqueta acordada de cada conversación (id, etiqueta).
 - `particion.json` y `particion.lock`: a qué conjunto va cada guion, y la huella del de prueba.
-- `transcripciones.jsonl` (opcional): {"id": ..., "texto": ...} con lo que entendió Whisper.
+- `transcripciones/prueba_<modelo>.jsonl` (opcional): {"id": ..., "texto": ...} con lo que
+  entendió Whisper; las genera `prototipo/pruebas/transcribir_prueba.py`.
 
 Los turnos son SOLO lo que dice quien llama.
 """

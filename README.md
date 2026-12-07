@@ -14,8 +14,10 @@ Proyecto final de *Introducción a los Sistemas Inteligentes* (UNAL, 2026-2) · 
 
 Rita ya funciona de punta a punta: contesta una llamada real del celular por Bluetooth (o una
 desde el navegador), conversa, la clasifica y la muestra en un panel. Todo corre en un portátil
-sin GPU, gratis y sin que el audio salga del equipo. Los datos todavía no tienen las etiquetas del
-equipo, así que las cifras del clasificador son **provisionales**.
+sin GPU, gratis y sin que el audio salga del equipo. Los tres etiquetamos los datos a ciegas
+(kappa de 0,86 a 0,94) y la evaluación final ya se corrió, una sola vez, sobre la prueba
+congelada: **F1 de 0,86 y 94 % de estafas detectadas, pero 23 % de las llamadas legítimas
+quedan mal marcadas**, lejos de la meta de 5 %.
 
 **Contenido**
 
@@ -69,39 +71,52 @@ Llamada desconocida ──► celular ──► Bluetooth (el PC es el manos lib
 | Agente formulario | Hecho | Reglas; es la línea base del agente y el que se usa por defecto |
 | Agente con modelo de lenguaje | Programado, sin probar | Falta probarlo con una clave de API y compararlo con el formulario |
 | Texto a voz | Hecho | Piper, voz genérica |
-| Clasificador de la app | Hecho, provisional | TF-IDF + regresión logística calibrada |
+| Clasificador de la app | Hecho | TF-IDF + regresión logística calibrada, con las etiquetas del equipo |
 | Líneas base y evaluación | Hecho | Mayoritaria, reglas, Naïve Bayes y regresión logística, con intervalos de confianza |
 | Pistas de sí o no | Hecho con reglas | Palabras clave; en la propuesta las responde Kev |
 | Palabras que pesaron | Hecho | Sale del modelo: se quita cada palabra y se mide cuánto baja su confianza |
 | Panel | Hecho | Pensado para el celular |
-| Guiones y variaciones | Borrador | 212 guiones y 632 conversaciones escritos con IA; falta que el equipo los revise |
-| Etiquetado a ciegas y kappa | Falta | Los scripts y la [guía](clasificador/guia_etiquetado.md) están listos |
-| Conjunto de prueba congelado | Falta | Partición hecha (128 / 44 / 40 guiones), sin congelar |
+| Guiones y variaciones | Hecho, escritos con IA | 212 guiones y 632 conversaciones; el equipo los etiquetó y descartó 10 |
+| Etiquetado a ciegas y kappa | Hecho | Kappa de 0,86 a 0,94 entre pares, en las 118 conversaciones de prueba ([detalle](clasificador/resultados/acuerdo.md)) |
+| Conjunto de prueba congelado | Hecho | 40 guiones y 118 conversaciones, con huella SHA-256 |
+| Evaluación final | Hecha | Una sola corrida sobre la prueba, con el texto del guion y con el de Whisper |
+| Evaluación sobre transcripciones automáticas | Hecha con `small` | Voz sintética con calidad de teléfono; falta `large-v3-turbo` |
 | Kev | Falta | Necesita GPU (Colab o Kaggle). `evaluar.py` ya recibe sus predicciones |
-| Evaluación sobre transcripciones automáticas | Falta | Hoy se mide con el texto de los guiones |
 | Conversaciones actuadas | Falta | Segundo conjunto de prueba |
-| Evaluación final | Falta | Una sola vez, con la prueba congelada |
 | Voz clonada y despliegue en internet | Descartada / sin hacer | Se corre en un portátil |
 
 ### Clasificador
 
 TF-IDF de palabras, pares de palabras y pedazos de 3 a 5 letras, con regresión logística y la
-confianza calibrada por temperatura. Se entrena con entrenamiento y validación; los guiones de
-prueba no se tocan. Validación cruzada agrupada por guion (514 conversaciones de 172 guiones):
+confianza calibrada por temperatura. Se entrena con las etiquetas del equipo de los guiones de
+entrenamiento y validación (504 conversaciones de 172 guiones). Si la confianza no llega a 60 %,
+la app no afirma la etiqueta y deja la llamada «por revisar».
 
-| Medida | Valor | Intervalo 95 % |
-|---|---|---|
-| F1 macro | 0,84 | 0,79–0,87 |
-| Legítimas mal marcadas (meta: menos de 5 %) | **20 %** | 13–28 % |
-| Legítimas por revisar | 28 % | 20–37 % |
-| Estafas detectadas | 86 % | 80–91 % |
-| Acierto cuando afirma una etiqueta | 89 % | 86–92 % |
+**Evaluación final**, una sola vez, sobre la prueba congelada (118 conversaciones de 40 guiones,
+26 legítimas y 36 estafas). Con «texto de Whisper», cada frase de quien llama se dijo con voz
+sintética, se pasó a calidad de teléfono y se transcribió con `small`, el modelo que Rita usa en
+vivo (12,6 % de palabras erradas). El modelo se entrena igual con el texto de los guiones.
 
-**La meta de 5 % no se cumple.** Las cifras son provisionales por tres razones: la etiqueta es la
-categoría con la que se escribió el guion, el texto no pasó por Whisper, y parte de los ajustes se
-eligió con esas mismas predicciones. Como las variaciones de un guion se parecen, los intervalos
-(menos el de F1) son más angostos de lo que deberían. Detalles en
-[`clasificador/`](clasificador/#el-modelo-de-la-app).
+| Medida | Texto del guion | Texto de Whisper | Validación cruzada |
+|---|---|---|---|
+| F1 macro | 0,86 (0,73–0,93) | 0,76 (0,63–0,83) | 0,85 (0,82–0,89) |
+| Legítimas mal marcadas (meta: menos de 5 %) | **23 %** (11–42 %) | **23 %** (11–42 %) | 16 % (10–24 %) |
+| Legítimas por revisar | 12 % | 19 % | 32 % |
+| Estafas detectadas | 94 % (82–98 %) | 92 % (78–97 %) | 93 % (87–96 %) |
+| Llamadas por revisar | 14 % | 22 % | 18 % |
+| Acierto cuando afirma una etiqueta | 91 % | 89 % | 88 % |
+
+**La meta de 5 % no se cumple**, y el intervalo no deja afirmar ni siquiera que esté bajo 11 %.
+De las 6 legítimas mal marcadas en prueba (con el texto del guion), 4 son la misma llamada del banco que avisa de una
+compra sospechosa (regla 6 de la guía, el caso difícil más importante); las otras son un
+paquete con impuestos que se pagan en la DIAN y un papá que pide plata prestada. El resaltado del
+panel muestra por qué: «compra», «tarjeta», «diga», «celular». Whisper casi no cambia las
+acusaciones falsas, pero deja más llamadas por revisar. Ojo: la voz sintética no tiene ruido ni
+acento, y con llamadas reales `small` se equivocó en 44 % de las palabras.
+
+Los intervalos son de 95 % (Wilson; el del F1, bootstrap por guion). La validación cruzada usa las
+mismas predicciones para escoger C y la temperatura, así que es algo optimista. Detalles en
+[`clasificador/`](clasificador/#evaluación-final).
 
 ### Voz y latencia
 
@@ -111,6 +126,7 @@ eligió con esas mismas predicciones. Como las variaciones de un guion se parece
 | Error de palabras en vivo, `small` | 27 % |
 | Error de palabras al colgar, `large-v3-turbo` | 19 %, unos 4 s por frase |
 | Error de palabras en 9 frases de 3 llamadas reales | `small` 44 % [26–61 %], turbo 18 % [3–32 %] |
+| Error de palabras en las 118 conversaciones de prueba, voz sintética | `small` 12,6 % |
 
 Las dos primeras cifras de error son de 60 frases cortas sintéticas con audio de teléfono
 ruidoso. En las llamadas reales `small` se equivoca bastante más que con las sintéticas y turbo
@@ -145,9 +161,9 @@ contestar el celular se agrega `RITA_TELEFONIA=1`; los pasos del Bluetooth está
 
 ### Qué sigue
 
-1. Revisar los guiones, agregar llamadas propias y **etiquetar a ciegas entre los tres**; medir el
-   kappa y reentrenar con esas etiquetas.
-2. Congelar la prueba y medir sobre transcripciones automáticas y conversaciones actuadas.
+1. Medir con conversaciones actuadas por el equipo y con `large-v3-turbo`.
+2. Más guiones de la regla 6 (bancos que avisan sin pedir datos) para el entrenamiento: es
+   donde más se equivoca.
 3. Probar Kev en una GPU gratuita y compararlo con la regresión.
 4. Probar el agente con modelo de lenguaje contra el formulario.
 5. Discutir el umbral de 60 %: menos acusaciones falsas contra más llamadas por revisar.
@@ -415,11 +431,11 @@ que avanzan en paralelo: **datos y clasificador** (el núcleo evaluado en el cur
 | Fase | Semanas | Entregable | Hecho cuando | Estado |
 |---|---|---|---|---|
 | 0. Base | 1 | Repositorio, guía de etiquetado con ejemplos por categoría, guiones iniciales, formato de datos | La guía resuelve los casos dudosos y hay al menos 5 guiones por categoría | Hecha |
-| 1. Datos | 1–3 | ~500 conversaciones, etiquetado doble, kappa, partición por guion, audio sintético con ruido, transcripciones automáticas | Los conjuntos de prueba están apartados y congelados | En curso: falta etiquetar, congelar y el audio |
+| 1. Datos | 1–3 | ~500 conversaciones, etiquetado doble, kappa, partición por guion, audio sintético con ruido, transcripciones automáticas | Los conjuntos de prueba están apartados y congelados | Hecha; el audio sintético no tiene ruido |
 | 2. Clasificador | 2–4 | Las tres líneas base, Kev sin ajuste, calibración, prueba con opciones barajadas, casos de inyección; ajuste LoRA solo si hace falta | Hay una tabla de validación que compara todos los modelos | En curso: falta Kev |
 | 3. Agente de voz | 3–6 | Llamada desde el navegador: detección de voz → voz a texto → agente → texto a voz; formulario fijo como línea base; registro de latencias | Una llamada completa reúne los tres datos y se mide la latencia | Hecha con el formulario; falta probar el modelo de lenguaje |
 | 4. Telefonía y panel | 5–7 | Conexión con un número real; panel con historial, corrección de etiquetas, lista de números y exportación | Una llamada real aparece clasificada en el panel | Hecha, por Bluetooth |
-| 5. Evaluación final | 7–8 | Una sola corrida sobre los conjuntos de prueba, intervalos de confianza, informe y demostración | Todas las cifras de «Cómo vamos a saber que funciona» están reportadas | Pendiente |
+| 5. Evaluación final | 7–8 | Una sola corrida sobre los conjuntos de prueba, intervalos de confianza, informe y demostración | Todas las cifras de «Cómo vamos a saber que funciona» están reportadas | Hecha la corrida en prueba; faltan las conversaciones actuadas |
 
 ### Frentes de trabajo
 
@@ -603,7 +619,9 @@ usar.
   pruebas del equipo.
 - **Datos:** los 212 guiones (`autor: claude-borrador`) y sus variaciones
   (`fuente: llm:claude-opus-5.5`) son borradores generados con Claude a partir del catálogo de
-  modalidades. El equipo debe revisarlos y etiquetarlos.
+  modalidades. El equipo los etiquetó a ciegas, sin IA. En los 16 desacuerdos, Claude propuso
+  una etiqueta según la guía; en 13 coincidía con la de al menos dos integrantes, y los otros 3
+  (marcados en `resoluciones.csv`) se decidieron con IA sin discusión del equipo.
 - **Dentro de la app:** Whisper (voz a texto), Piper (texto a voz) y Silero (detección de voz),
   todos preentrenados y en local. El clasificador lo entrenamos con nuestros datos.
 - **Riesgo que declaramos:** los guiones de entrenamiento y de prueba salen del mismo modelo, así

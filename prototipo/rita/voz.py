@@ -154,7 +154,7 @@ def _transcribir_corto(m, muestras: np.ndarray, contexto: str, ventana_s: int,
     from faster_whisper.tokenizer import Tokenizer
     from faster_whisper.vad import get_speech_timestamps
     if not get_speech_timestamps(muestras):
-        return "", 0.0  # sin voz, Whisper inventa frases
+        return Transcripcion("", 0.0)  # sin voz, Whisper inventa frases
     tok = Tokenizer(m.hf_tokenizer, True, task="transcribe", language="es")
     rasgos = pad_or_trim(m.feature_extractor(muestras), ventana_s * 100)
     codificado = m.encode(rasgos)

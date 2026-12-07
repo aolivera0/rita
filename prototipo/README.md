@@ -220,10 +220,10 @@ formulario, así que la llamada no se cae.
 
 ## Qué es de juguete y qué falta
 
-- **El clasificador es provisional.** Usa los datos de [`clasificador/`](../clasificador/)
-  (172 guiones de entrenamiento y validación; los de prueba quedan fuera), pero todavía con
-  la categoría del guion y no con las etiquetas del equipo. Cuando exista
-  `etiquetas_finales.csv` o cambien los datos, se reentrena solo al arrancar (~30 s).
+- **El clasificador** usa los datos de [`clasificador/`](../clasificador/) con las etiquetas
+  del equipo (172 guiones de entrenamiento y validación; los de prueba quedan fuera). Si
+  cambian los datos, se reentrena solo al arrancar (~30 s). En la prueba final marca mal 23 %
+  de las legítimas ([detalle](../clasificador/#evaluación-final)).
 - **Kev no está.** Necesita GPU; se prueba aparte en Colab o Kaggle y se conecta con una
   función que devuelva el mismo formato *Clasificación*.
 - **Las pistas son reglas** (expresiones regulares), no preguntas a Kev. Las palabras
@@ -252,7 +252,7 @@ prototipo/
 │   ├── clasificador.py      # carga el modelo de ../clasificador y agrega las pistas
 │   ├── datos_sinteticos.py  # guiones de juguete (solo para sembrar_demo.py)
 │   └── db.py                # SQLite
-├── pruebas/                 # telefonía con un celular simulado
+├── pruebas/                 # telefonía con un celular simulado; prueba por voz y Whisper
 ├── web/                     # llamada.html, panel.html, estilos.css
 ├── descargar_modelos.py
 ├── sembrar_demo.py

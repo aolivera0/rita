@@ -43,10 +43,9 @@ resultados/ ◄──evaluar── particion.json (+ .lock) ◄──particionar
    árbol que solo mira el largo baja de F1 0,40 sobre los guiones a 0,28 con las
    variaciones). Además hay 72 guiones cortos
    (`…-corto-…`), sin variaciones: tres respuestas de pocas palabras a las preguntas de Rita,
-   como en las llamadas reales de prueba. La partición ya está en `particion.json`, sin
-   congelar. En total hay 212 guiones y 632 conversaciones listas para etiquetar. El equipo debe
-   revisarlas, corregir lo que no suene real y agregar guiones propios (llamadas que hayan
-   recibido). Se prefieren más guiones con pocas variaciones que pocos guiones con muchas:
+   como en las llamadas reales de prueba. En total hay 212 guiones y 632 conversaciones; el
+   equipo las etiquetó y la prueba quedó congelada el 7 de diciembre. Para seguir: agregar
+   guiones propios (llamadas que hayan recibido). Se prefieren más guiones con pocas variaciones que pocos guiones con muchas:
    lo que hace confiable la prueba es el número de guiones distintos.
 
 2. **Generar variaciones** (3 por guion) con un modelo de lenguaje:
@@ -99,7 +98,6 @@ resultados/ ◄──evaluar── particion.json (+ .lock) ◄──particionar
 
    ```bash
    python evaluar.py
-   python evaluar.py --transcripciones datos/transcripciones.jsonl   # texto que entendió Whisper
    python evaluar.py --predicciones kev_validacion.csv --nombre kev-4b
    ```
 
@@ -113,7 +111,14 @@ resultados/ ◄──evaluar── particion.json (+ .lock) ◄──particionar
    ```
 
    Entrena con entrenamiento + validación, verifica que la prueba congelada no cambió y
-   deja constancia en `resultados/uso_prueba.log`.
+   deja constancia en `resultados/uso_prueba.log`. Para medir con el texto que entendió
+   Whisper (el modelo se entrena igual, con el guion):
+
+   ```bash
+   cd ../prototipo && PYTHONPATH=. .venv/bin/python pruebas/transcribir_prueba.py small && cd -
+   python evaluar.py --conjunto prueba --confirmo-prueba --transcripciones datos/transcripciones/prueba_small.jsonl
+   python operacion.py resultados/<carpeta>   # cifras con el umbral de la app
+   ```
 
 ## Qué mide `evaluar.py` y por qué
 
@@ -152,7 +157,8 @@ python entrenar.py
 Entrena `regresion_calibrada` con los guiones de entrenamiento y validación (nunca los de
 prueba) y la guarda en `modelo/`, fuera de git. La app lo hace sola al arrancar si los
 datos o el código cambiaron. Usa `etiquetas_finales.csv`; lo que no esté ahí toma la
-categoría del guion y el modelo queda marcado como provisional.
+categoría del guion y el modelo queda marcado como provisional (ya no pasa: las 504
+conversaciones tienen etiqueta del equipo).
 
 **Cómo se escogió.** Se compararon palabras, pedazos de palabra, ambos, SVM y Naïve Bayes
 complementario con validación cruzada agrupada **solo en los guiones de entrenamiento**.
@@ -171,11 +177,12 @@ cambio de dejar sin decidir 33 % de las llamadas. Con 80 % bajan a 10 %, pero qu
 decidir 59 %. **Es una decisión de diseño que el equipo debe discutir**: se cambia con
 `UMBRAL` en `entrenar.py`.
 
-**Resultado con entrenamiento + validación** (validación cruzada por guion, 172 guiones):
-legítimas mal marcadas 20 % (33 % sin umbral), legítimas por revisar 28 %, estafas
-detectadas 86 % y F1 macro 0,84. **No cumple la meta de 5 %.** C y la temperatura se
-escogen con esas mismas predicciones, así que las cifras son algo optimistas. La tabla de
-arriba es anterior a los guiones cortos.
+**Resultado con entrenamiento + validación** (validación cruzada por guion, 172 guiones,
+etiquetas del equipo): legítimas mal marcadas 16 % (30 % sin umbral), legítimas por revisar
+32 %, estafas detectadas 93 % y F1 macro 0,85. Con la categoría del guion como etiqueta
+daba 20 %, 28 %, 86 % y 0,84. **No cumple la meta de 5 %.** C y la temperatura se escogen con
+esas mismas predicciones, así que las cifras son algo optimistas. La tabla de arriba es
+anterior a los guiones cortos y a las etiquetas del equipo.
 
 **Guiones cortos.** En una llamada real, «Quiero ofrecerle un plan de telefonía móvil» salió
 como cobranza con 63 %: había pocos guiones comerciales, y «plan» y «telefonía» aparecían más
@@ -192,6 +199,51 @@ en cobranza. Con C y temperatura escogidos dentro de cada pliegue, el efecto de 
 Las diferencias son pequeñas para el tamaño de los datos. Los guiones cortos también son
 borrador escrito con IA, y se hicieron después de ver ese error, así que esa llamada ya no
 sirve como prueba.
+
+## Evaluación final
+
+Corrida una sola vez el 7 de diciembre de 2026, con la prueba congelada: 118 conversaciones
+de 40 guiones, con las etiquetas del equipo (los tres etiquetaron todas). Se entrena con
+entrenamiento + validación. Resultados en
+[`resultados/2026-12-07_123716_prueba/`](resultados/2026-12-07_123716_prueba/) (texto del
+guion) y [`resultados/2026-12-07_143745_prueba_small/`](resultados/2026-12-07_143745_prueba_small/)
+(texto de Whisper `small`).
+
+| Modelo | F1 macro, guion | F1 macro, Whisper | Legítimas mal marcadas* | Estafas detectadas* |
+|---|---|---|---|---|
+| `mayoritaria` | 0,07 | 0,07 | 100 % | 100 % |
+| `reglas` | 0,51 | 0,46 | 96 % | 69 % |
+| `naive_bayes` | 0,61 | 0,58 | 58 % | 97 % |
+| `regresion_logistica` | 0,85 (0,68–0,92) | 0,78 (0,64–0,85) | 31 % | 89 % |
+| `regresion_calibrada` | **0,86 (0,73–0,93)** | **0,76 (0,63–0,83)** | 31 % | 94 % |
+
+\* Sin umbral, con el texto del guion; de 26 legítimas y 36 estafas.
+
+Con el umbral de 60 % (`operacion.py`), `regresion_calibrada` en la prueba:
+
+| Medida | Texto del guion | Texto de Whisper `small` |
+|---|---|---|
+| Legítimas mal marcadas | 23 % (6 de 26; 11–42 %) | 23 % (6 de 26; 11–42 %) |
+| Legítimas por revisar | 12 % | 19 % |
+| Estafas detectadas | 94 % (34 de 36; 82–98 %) | 92 % (33 de 36; 78–97 %) |
+| Llamadas por revisar | 14 % | 22 % |
+| Acierto cuando afirma | 91 % (92 de 101) | 89 % (82 de 92) |
+
+**Lo que dice:**
+- La regresión calibrada gana a las líneas base, pero sobre la logística sin calibrar la
+  diferencia en F1 está dentro del ruido; lo que sí gana es la calibración (ECE 0,07 contra 0,63).
+- **La meta de 5 % no se cumple.** De las 6 legítimas mal marcadas con el texto del guion, 4 son variaciones del
+  mismo guion: el banco que llama por una compra sospechosa sin pedir datos (regla 6). Las
+  otras son un paquete cuyos impuestos se pagan en la DIAN y un papá que pide plata prestada.
+  Con tan pocos guiones legítimos, un solo guion difícil mueve la cifra 15 puntos.
+- Pasar por Whisper baja el F1 unos 10 puntos, sobre todo porque deja más llamadas por
+  revisar; las acusaciones falsas no suben.
+- **Límites:** las transcripciones salen de voz sintética (dos voces de Piper, sin acento
+  colombiano ni ruido) con 12,6 % de palabras erradas; en llamadas reales `small` erró 44 %.
+  Los guiones de entrenamiento y de prueba los escribió el mismo modelo de lenguaje. Falta
+  medir con `large-v3-turbo` y con conversaciones actuadas.
+- La prueba se usó dos veces, ambas con el mismo modelo y sin cambiar nada entre una y otra
+  (`resultados/uso_prueba.log`): una con el texto del guion y otra con el de Whisper.
 
 ## Probar el flujo sin datos reales
 
@@ -218,6 +270,7 @@ el sesgo que los datos reales (y los casos difíciles de la guía) tienen que ev
 | `acuerdo.py` | Kappa de Cohen, desacuerdos y etiquetas finales |
 | `particionar.py` | Partición por guion, de solo agregar, con congelamiento de la prueba |
 | `evaluar.py` | Entrena las líneas base y reporta las métricas con intervalos |
+| `operacion.py` | Cifras con el umbral de la app, a partir de las predicciones guardadas |
 | `entrenar.py` | Entrena y guarda el modelo que usa la app |
 | `rita_clasificador/` | Código compartido: formato de datos, métricas y modelos |
 | `crear_ejemplo.py` | Datos de ejemplo para probar el flujo |
