@@ -172,3 +172,19 @@ mark.peso { background: color-mix(in srgb, var(--ambar) 30%, transparent); color
 .frases-peso { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
 .frases-peso mark.peso { padding: 2px 8px; border-radius: 999px; }
 .texto-resaltado { margin: 0 0 6px; white-space: pre-wrap; }
+
+/* Botón del ojo: oculta o muestra los números de teléfono */
+button.ojo { background: transparent; color: var(--suave); border: 1px solid var(--linea);
+  padding: 0; width: 32px; height: 32px; display: inline-grid; place-items: center; flex: none; }
+button.ojo:hover { color: var(--acento); }
+button.ojo[aria-pressed="true"] { color: var(--acento); }
+.fila-numero { display: flex; align-items: center; gap: 10px; }
+.barra-lista { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.numero-tel { font-variant-numeric: tabular-nums; }
+
+/* Números marcados por el usuario */
+.marca-num { font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px;
+  margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+.marca-num.confiable { background: var(--verde-suave); color: var(--verde); }
+.marca-num.bloqueado { background: var(--rojo-suave); color: var(--rojo); }
+button.secundario.peligro-suave { color: var(--rojo); }

@@ -18,6 +18,13 @@ CREATE TABLE IF NOT EXISTS llamadas (
     clasificacion TEXT NOT NULL,  -- formato Clasificación (JSON)
     etiqueta_usuario TEXT         -- corrección del usuario, si la hay
 );
+CREATE TABLE IF NOT EXISTS marcas (
+    digitos TEXT PRIMARY KEY,     -- últimos 10 dígitos: así +57 310… y 310… son el mismo
+    numero TEXT NOT NULL,         -- como se vio la primera vez
+    marca TEXT NOT NULL CHECK (marca IN ('confiable', 'bloqueado')),
+    fecha TEXT NOT NULL,
+    colgadas INTEGER NOT NULL DEFAULT 0  -- veces que Rita le colgó por estar bloqueado
+);
 """
 
 
@@ -87,3 +94,30 @@ def borrar(llamada_id: str) -> bool:
     with conectar() as con:
         cur = con.execute("DELETE FROM llamadas WHERE id = ?", (llamada_id,))
     return cur.rowcount > 0
+
+
+# ---------- Números que el usuario marcó ----------
+
+def marcar(digitos: str, numero: str, marca: str | None, fecha: str) -> None:
+    """Confiar en un número, bloquearlo o (marca None) quitarle la marca."""
+    with conectar() as con:
+        if marca is None:
+            con.execute("DELETE FROM marcas WHERE digitos = ?", (digitos,))
+        else:
+            con.execute(
+                "INSERT INTO marcas (digitos, numero, marca, fecha) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT (digitos) DO UPDATE SET marca = excluded.marca, fecha = excluded.fecha",
+                (digitos, numero, marca, fecha))
+
+
+def marcas() -> dict[str, dict]:
+    """{dígitos: {marca, fecha, colgadas}}"""
+    with conectar() as con:
+        filas = con.execute("SELECT * FROM marcas").fetchall()
+    return {f["digitos"]: {"marca": f["marca"], "fecha": f["fecha"], "colgadas": f["colgadas"]}
+            for f in filas}
+
+
+def contar_colgada(digitos: str) -> None:
+    with conectar() as con:
+        con.execute("UPDATE marcas SET colgadas = colgadas + 1 WHERE digitos = ?", (digitos,))

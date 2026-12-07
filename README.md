@@ -57,9 +57,13 @@ Llamada desconocida ──► celular ──► Bluetooth (el PC es el manos lib
    identificable. Si la confianza no llega a 60 %, no afirma la etiqueta: la deja «por revisar».
 4. **Revisa la transcripción** en segundo plano con un modelo más grande y corrige el texto, los
    datos y la etiqueta. Marca como «dudoso» el dato que salió de una frase poco clara.
-5. **Muestra todo en el panel:** transcripción con las palabras que más pesaron en el veredicto
+5. **Avisa y muestra todo en el panel.** Al colgar sale un aviso de escritorio con el veredicto.
+   El panel tiene la transcripción con las palabras que más pesaron en el veredicto
    resaltadas, datos, confianza, pistas, corrección de la etiqueta,
-   borrado, lista de números con su riesgo y exportación a CSV.
+   borrado, lista de números con su riesgo y exportación a CSV. Un botón de ojo oculta los
+   números en pantalla.
+6. **Aprende de lo que decide el usuario.** Un número de confianza ya no lo contesta; a uno
+   bloqueado le dice que está bloqueado y cuelga, sin guardar la llamada.
 
 ### Qué está hecho y qué falta
 

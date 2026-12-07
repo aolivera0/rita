@@ -100,7 +100,7 @@ def extraer_nombre(texto: str) -> str | None:
 class AgenteFormulario:
     tipo = "formulario"
 
-    def __init__(self, usuario: str = "Angel") -> None:
+    def __init__(self, usuario: str = "Ángel") -> None:
         self.usuario = usuario
         self.datos = {c: None for c in CAMPOS}
         self.preguntado: str | None = "nombre"
@@ -242,7 +242,7 @@ Responde SOLO con JSON: {{"respuesta": "...", "nombre": null|"...", \
 class AgenteLLM(AgenteFormulario):
     tipo = "llm"
 
-    def __init__(self, usuario: str = "Angel") -> None:
+    def __init__(self, usuario: str = "Ángel") -> None:
         super().__init__(usuario)
         self.url = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
         self.clave = os.environ["LLM_API_KEY"]

@@ -16,7 +16,7 @@
   <section class="tarjeta oculto" id="telefono" style="margin-bottom:16px">
     <h2>Teléfono</h2>
     <div class="fila" style="align-items:center;justify-content:space-between">
-      <div class="estado" aria-live="polite" style="margin:0"><div class="punto" id="tel-punto"></div><span id="tel-estado"></span></div>
+      <div class="estado" aria-live="polite" style="margin:0"><div class="punto" id="tel-punto"></div><span id="tel-estado"></span><span id="ojo-tel"></span></div>
       <button id="tel-colgar" class="peligro oculto" type="button">Colgar</button>
       <a id="tel-ultima" class="boton oculto">Ver la última llamada</a>
     </div>
@@ -72,6 +72,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
+$('ojo-tel').outerHTML = Veredicto.ojo().replace('class="ojo"', 'class="ojo oculto" id="ojo-tel"');
 const estado = { id: null, ocupado: false, terminando: false, conMicrofono: false, latencias: [] };
 let meta = { categorias: {}, pistas: {} };
 fetch('/api/modelo').then(r => r.json()).then(m => meta = m).catch(() => {});
@@ -309,6 +310,16 @@ async function llamar() {
     mostrarError('No se pudo conectar con el servidor de Rita. Revisa que esté corriendo.', llamar);
     return;
   }
+  if (d.marca) {
+    // Igual que en el celular: a un número de confianza no le contesta; a uno bloqueado, se despide.
+    if (d.marca === 'bloqueado') await hablarRita(d.respuesta, d.audio);
+    cerrarMicrofono();
+    $('llamar').disabled = false; $('numero').disabled = false;
+    ponerEstado(d.marca === 'bloqueado'
+      ? 'Número bloqueado: Rita colgó y no guardó la llamada'
+      : 'Número de confianza: Rita no contesta, la llamada queda para ti', '');
+    return;
+  }
   estado.id = d.id; estado.ocupado = true;
   $('llamar').classList.add('oculto'); $('colgar').classList.remove('oculto');
   $('formTexto').classList.remove('oculto');
@@ -397,6 +408,7 @@ const TEL = {
   escuchando: ['Escuchando', 'escuchando'],
   pensando: ['Rita está pensando…', 'procesando'],
   clasificando: ['Clasificando la llamada…', 'procesando'],
+  bloqueando: ['Número bloqueado: Rita se despide y cuelga', 'hablando'],
 };
 let telTurnos = '';
 async function vigilarTelefono() {
@@ -410,7 +422,8 @@ async function vigilarTelefono() {
   $('telefono').classList.remove('oculto');
   const [texto, clase] = TEL[t.situacion] || [t.situacion, ''];
   const extra = t.situacion === 'timbrando' ? t.detalle : t.llamada ? t.llamada.numero : t.detalle;
-  $('tel-estado').textContent = texto + (extra ? ' · ' + extra : '');
+  $('tel-estado').innerHTML = Veredicto.esc(texto) + (extra ? ' · ' + Veredicto.numero(extra) : '');
+  $('ojo-tel').classList.toggle('oculto', !/\d/.test(extra || ''));
   $('tel-punto').className = 'punto ' + clase;
   $('tel-colgar').classList.toggle('oculto', !t.llamada);
   $('tel-ultima').classList.toggle('oculto', !!t.llamada || !t.ultima);

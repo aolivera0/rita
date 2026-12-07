@@ -11,6 +11,7 @@ import io
 import os
 import time
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -21,10 +22,10 @@ from . import db, revision, voz
 from .clasificador import NOMBRES_PISTA, Clasificador
 from .datos_sinteticos import CATEGORIAS, NOMBRES_CATEGORIA
 from .sesion import Sesion, borrar_grabacion, hablar
-from .telefonia import Telefonia
+from .telefonia import BLOQUEADO, Telefonia, digitos, marca
 
 ESTATICO = Path(__file__).resolve().parent.parent / "web"
-USUARIO = os.environ.get("RITA_USUARIO", "Angel")
+USUARIO = os.environ.get("RITA_USUARIO", "Ángel")
 
 app = FastAPI(title="Rita · prototipo")
 clasificador = Clasificador()
@@ -74,6 +75,15 @@ def _b64(wav: bytes) -> str:
 
 @app.post("/api/llamadas")
 def iniciar(datos: NuevaLlamada) -> dict:
+    # Igual que en el celular: no contesta a quien es de confianza y cuelga a los bloqueados.
+    m = marca(datos.numero)
+    if m == "confiable":
+        return {"marca": m}
+    if m == "bloqueado":
+        texto = BLOQUEADO.format(usuario=USUARIO)
+        audio, _ = hablar(texto)
+        db.contar_colgada(digitos(datos.numero))
+        return {"marca": m, "respuesta": texto, "audio": _b64(audio)}
     s = Sesion(datos.numero, USUARIO)
     sesiones[s.id] = s
     audio, tts_ms = hablar(s.saludo)
@@ -124,9 +134,16 @@ def _etiqueta(fila: dict) -> str:
     return c["etiqueta"]
 
 
+def _con_marca(filas: list[dict]) -> list[dict]:
+    marcas = db.marcas()
+    for f in filas:
+        f["marca"] = (marcas.get(digitos(f["llamada"]["numero"])) or {}).get("marca")
+    return filas
+
+
 @app.get("/api/llamadas")
 def listar() -> list[dict]:
-    return db.listar()
+    return _con_marca(db.listar())
 
 
 @app.get("/api/llamadas/{llamada_id}")
@@ -134,7 +151,7 @@ def obtener(llamada_id: str) -> dict:
     fila = db.obtener(llamada_id)
     if not fila:
         raise HTTPException(404, "No existe")
-    return fila
+    return _con_marca([fila])[0]
 
 
 class Correccion(BaseModel):
@@ -158,10 +175,27 @@ def borrar(llamada_id: str) -> dict:
     return {"ok": True}
 
 
+class Marca(BaseModel):
+    numero: str
+    marca: str | None  # «confiable», «bloqueado» o None para quitarla
+
+
+@app.post("/api/numeros/marca")
+def marcar(m: Marca) -> dict:
+    if m.marca not in (None, "confiable", "bloqueado"):
+        raise HTTPException(400, "Marca desconocida")
+    d = digitos(m.numero)
+    if not d:
+        raise HTTPException(400, "Un número oculto no se puede marcar")
+    db.marcar(d, m.numero, m.marca, datetime.now().astimezone().isoformat(timespec="seconds"))
+    return {"ok": True}
+
+
 def _numeros() -> list[dict]:
     por_numero: dict[str, list[dict]] = {}
     for f in db.listar():
         por_numero.setdefault(f["llamada"]["numero"], []).append(f)
+    marcas = db.marcas()
     salida = []
     for numero, filas in por_numero.items():
         etiquetas = Counter(_etiqueta(f) for f in filas)
@@ -174,6 +208,8 @@ def _numeros() -> list[dict]:
             "ultima": max(f["llamada"]["inicio"] for f in filas),
             "riesgo": ["bajo", "bajo", "medio", "alto"][riesgo],
             "orden": riesgo,
+            **{k: v for k, v in (marcas.get(digitos(numero)) or {}).items()
+               if k in ("marca", "colgadas")},
         })
     return sorted(salida, key=lambda n: (-n["orden"], -n["llamadas"]))
 
@@ -187,10 +223,10 @@ def numeros() -> list[dict]:
 def exportar() -> StreamingResponse:
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["numero", "llamadas", "etiqueta_frecuente", "riesgo", "ultima_llamada"])
+    w.writerow(["numero", "llamadas", "etiqueta_frecuente", "riesgo", "ultima_llamada", "marca"])
     for n in _numeros():
         w.writerow([n["numero"], n["llamadas"], n["etiqueta_frecuente"], n["riesgo"],
-                    n["ultima"]])
+                    n["ultima"], n.get("marca") or ""])
     buf.seek(0)
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition":

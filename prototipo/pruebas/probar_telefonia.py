@@ -18,6 +18,7 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parent))
 os.environ["RITA_DBUS"] = "org.rita.CelularDePrueba"
 os.environ.setdefault("RITA_ESPERA", "1.5")
+os.environ.setdefault("RITA_AVISOS", "0")  # sin avisos de escritorio en la prueba
 
 import numpy as np  # noqa: E402
 from faster_whisper.audio import decode_audio  # noqa: E402
@@ -51,7 +52,7 @@ def frase(texto: str, i: int) -> str:
 
 def caso(titulo: str, numero: str, nombre: str = "", frases=(), limite=70, **entorno):
     print(f"\n{titulo}")
-    tel = telefonia.Telefonia(CLASIFICADOR, "Angel", revisor=REVISOR)
+    tel = telefonia.Telefonia(CLASIFICADOR, "Ángel", revisor=REVISOR)
     rutas = [frase(t, i) for i, t in enumerate(frases)]
     sim = subprocess.Popen(
         ["/usr/bin/python3", str(AQUI / "celular_simulado.py"), os.environ["RITA_DBUS"], numero, nombre,
@@ -137,6 +138,17 @@ revisar("la llamada queda guardada", len(filas) == 1 and filas[0]["llamada"]["nu
 tel, ev, filas, _ = caso("6. Llamada silenciosa", "+573205550104", limite=80)
 revisar("Rita colgó sola", "colgada" in ev)
 revisar("quedó como no identificable", len(filas) == 1 and filas[0]["clasificacion"]["etiqueta"] == "no_identificable")
+
+db.marcar(telefonia.digitos("+573205550105"), "+573205550105", "confiable", "2026-12-07T00:00:00-05:00")
+tel, ev, filas, _ = caso("7. Un número de confianza marcado en el panel", "+573205550105",
+                         SIM_SIN_CONTESTAR="1", limite=12)
+revisar("Rita no contestó", "contestada" not in ev and not filas)
+
+db.marcar(telefonia.digitos("+573205550106"), "+573205550106", "bloqueado", "2026-12-07T00:00:00-05:00")
+tel, ev, filas, _ = caso("8. Un número bloqueado en el panel", "+573205550106", limite=40)
+revisar("Rita contestó y colgó", "contestada" in ev and "colgada" in ev, ev)
+revisar("no guardó la llamada", not filas)
+revisar("contó la colgada", db.marcas()[telefonia.digitos("+573205550106")]["colgadas"] == 1)
 
 print(f"\n{'Todo bien.' if not fallas else 'Fallaron: ' + '; '.join(fallas)}")
 sys.exit(bool(fallas))
