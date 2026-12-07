@@ -17,7 +17,14 @@ necesita GPU ni cuentas):
    llega a 60 %, Rita no afirma la etiqueta y deja la llamada «por revisar».
 6. **Panel** para celular: llamadas, detalle con transcripción, corrección de etiqueta,
    borrado de registros, lista de números con su riesgo, exportación a CSV, métricas
-   del modelo y una caja para clasificar cualquier texto.
+   del modelo y una caja para clasificar cualquier texto. Un botón con forma de ojo oculta
+   los números (deja ver los dos últimos dígitos) para mostrar la pantalla sin exponer a
+   nadie; el navegador recuerda la elección.
+7. **Confiar o bloquear un número** desde el detalle de una llamada. A uno de confianza Rita
+   no le contesta, como a los contactos. A uno bloqueado le contesta, le dice «Este número
+   está bloqueado, así que no puedo pasar su mensaje» y cuelga, sin guardar la llamada; la
+   pestaña Números cuenta cuántas veces le colgó. Vale para el celular y para la llamada de
+   prueba del navegador.
 
 Los datos que pasan entre piezas usan los dos formatos acordados en el README del
 proyecto (*Llamada* y *Clasificación*).
@@ -77,7 +84,7 @@ busctl --user tree org.pipewire.Telephony
    **Audio multimedia**. Si aceptan compartir contactos, no importa: Rita no los descarga.
 3. Opcional: copien `contactos.ejemplo.txt` como `contactos.txt` (queda fuera de git) con los
    números que Rita no debe contestar. Los que el celular ya identifica con un nombre tampoco
-   los contesta.
+   los contesta, ni los que se marquen como de confianza en el panel.
 
 **Cada vez**
 
@@ -87,7 +94,9 @@ RITA_TELEFONIA=1 .venv/bin/uvicorn rita.servidor:app --port 8000
 
 La página de llamada muestra «Esperando llamadas desconocidas». Cuando entra una, Rita deja
 timbrar 4 s por si quieren contestar ustedes; si no, contesta, y la conversación se ve en
-vivo con un botón para colgar. Al final queda clasificada en el panel con el número real.
+vivo con un botón para colgar. Al final queda clasificada en el panel con el número real y
+sale un aviso de escritorio con el veredicto, quién era y el motivo (sin el número; urgente si
+es estafa). Necesita `notify-send`; `RITA_AVISOS=0` los apaga.
 Para la demostración, `RITA_ESCUCHAR=1` hace que los dos lados suenen en los parlantes
 (prueben antes que no se oiga doble ni haga eco).
 
@@ -99,6 +108,7 @@ Para la demostración, `RITA_ESCUCHAR=1` hace que los dos lados suenen en los pa
 | `RITA_ESCUCHAR` | `0` | `1` para oír la llamada en los parlantes |
 | `RITA_GRABAR` | `0` | `1` guarda el audio de cada frase en `grabaciones/` (Rita lo avisa en el saludo) |
 | `RITA_CONTACTOS` | `contactos.txt` | Archivo de números conocidos |
+| `RITA_AVISOS` | `1` | `0` para no mostrar avisos de escritorio al colgar |
 
 **Qué tener en cuenta**
 
@@ -190,7 +200,8 @@ agente LLM se corrigen la transcripción y la clasificación, pero no los datos.
 ```
 
 Cubre una estafa completa, dos contactos conocidos, el usuario que contesta primero, quien
-llama que cuelga a la mitad con número oculto y la llamada silenciosa. Necesita
+llama que cuelga a la mitad con número oculto, la llamada silenciosa y los números marcados
+en el panel (uno de confianza y uno bloqueado). Necesita
 `python3-dbus` y `python3-gi` del sistema.
 
 ## Configuración (variables de entorno)
@@ -198,7 +209,7 @@ llama que cuelga a la mitad con número oculto y la llamada silenciosa. Necesita
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `RITA_BD` | `rita.db` | Otro archivo de base de datos |
-| `RITA_USUARIO` | `Angel` | Nombre del usuario al que Rita representa |
+| `RITA_USUARIO` | `Ángel` | Nombre del usuario al que Rita representa |
 | `RITA_REVISION` | `modelos/whisper/large-v3-turbo-int8` | Modelo que revisa al colgar; `0` la apaga |
 | `WHISPER_MODEL` | `small` | `base` es ~0,2 s más rápido, pero se equivoca más o menos el doble |
 | `PIPER_VOICE` | `es_MX-claude-high` | Otra voz de Piper (hay que descargarla con `descargar_modelos.py`) |
@@ -248,10 +259,11 @@ prototipo/
 │   ├── sesion.py            # una llamada en curso, del navegador o del celular
 │   ├── revision.py          # segunda transcripción, al colgar
 │   ├── telefonia.py         # vigila el celular, contesta y cuelga (D-Bus)
+│   ├── avisos.py            # aviso de escritorio al colgar (notify-send)
 │   ├── telefono_audio.py    # audio de la llamada y detector de voz (PipeWire, Silero)
 │   ├── clasificador.py      # carga el modelo de ../clasificador y agrega las pistas
 │   ├── datos_sinteticos.py  # guiones de juguete (solo para sembrar_demo.py)
-│   └── db.py                # SQLite
+│   └── db.py                # SQLite: llamadas y números marcados
 ├── pruebas/                 # telefonía con un celular simulado; prueba por voz y Whisper
 ├── web/                     # llamada.html, panel.html, estilos.css
 ├── descargar_modelos.py

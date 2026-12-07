@@ -144,6 +144,56 @@ const Veredicto = (() => {
     return c.revisar ? (c.etiqueta === 'estafa' ? 'revisar_estafa' : 'revisar') : c.etiqueta;
   }
 
+  // ── Ocultar números de teléfono (para mostrar la pantalla sin exponer a nadie) ──
+  const CLAVE_OCULTOS = 'rita.numerosOcultos';
+  let ocultos = localStorage.getItem(CLAVE_OCULTOS) === '1';
+
+  /** Cambia cada dígito por «•» menos los dos últimos: +57 3•• ••• ••42. */
+  function enmascarar(texto) {
+    const s = String(texto ?? '');
+    const total = (s.match(/\d/g) || []).length;
+    let visto = 0;
+    return s.replace(/\d/g, d => (++visto > total - 2 ? d : '•'));
+  }
+
+  /** Número (o texto que lo contiene) que respeta el botón del ojo. */
+  function numero(texto) {
+    const s = String(texto ?? '');
+    return `<span class="numero-tel" data-numero="${esc(s)}">${esc(ocultos ? enmascarar(s) : s)}</span>`;
+  }
+
+  const OJO = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+  const OJO_TACHADO = OJO + '<path d="M4 4l16 16"/>';
+  const icono = () => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ocultos ? OJO_TACHADO : OJO}</svg>`;
+  const textoOjo = () => (ocultos ? 'Mostrar números' : 'Ocultar números');
+
+  /** Botón que oculta o muestra todos los números de la pantalla. */
+  function ojo() {
+    return `<button type="button" class="ojo" aria-pressed="${ocultos}" aria-label="${textoOjo()}" title="${textoOjo()}">${icono()}</button>`;
+  }
+
+  function pintarNumeros() {
+    for (const el of document.querySelectorAll('.numero-tel')) {
+      const s = el.dataset.numero;
+      el.textContent = ocultos ? enmascarar(s) : s;
+    }
+    for (const b of document.querySelectorAll('button.ojo')) {
+      b.setAttribute('aria-pressed', ocultos);
+      b.setAttribute('aria-label', textoOjo());
+      b.title = textoOjo();
+      b.innerHTML = icono();
+    }
+  }
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button.ojo');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    ocultos = !ocultos;
+    localStorage.setItem(CLAVE_OCULTOS, ocultos ? '1' : '0');
+    pintarNumeros();
+  });
+
   return { bloque, revision, visible, pistas, barras, esc, quien, dato, notaDudosos, AVISO_DUDOSO,
-           TITULOS, resaltar, resaltarTurnos, notaResaltado, frases };
+           TITULOS, resaltar, resaltarTurnos, notaResaltado, frases, numero, ojo, enmascarar };
 })();

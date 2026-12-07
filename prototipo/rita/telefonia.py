@@ -5,7 +5,8 @@ El celular se empareja con el PC como si el PC fuera el manos libres de un carro
 vigila si entra una, se contesta si el número es desconocido, se conversa y se cuelga.
 
 Solo contesta llamadas que el usuario no haya atendido, y nunca cuando ya hay otra en
-curso. Se activa con RITA_TELEFONIA=1.
+curso. No contesta los números en los que el usuario confía (contactos.txt o el panel); a
+los que bloqueó les dice una frase y cuelga. Se activa con RITA_TELEFONIA=1.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import db
+from .avisos import avisar, texto_llamada
 from .sesion import Sesion, hablar
 from .telefono_audio import SILENCIO_S, AudioTelefono
 
@@ -34,6 +37,8 @@ ESPERA_S = float(os.environ.get("RITA_ESPERA", "4"))  # para que el usuario alca
 MAX_LLAMADA_S = 180
 ESPERA_VOZ_S = 8
 MAX_SILENCIOS = 2
+BLOQUEADO = ("Hola, soy Rita, la asistente automática de {usuario}. Este número está bloqueado, "
+             "así que no puedo pasar su mensaje. Hasta luego.")
 
 
 @dataclass(frozen=True)
@@ -90,6 +95,12 @@ def leer_contactos(ruta: Path = CONTACTOS) -> set[str]:
         return set()
     lineas = (li.split("#")[0] for li in ruta.read_text(encoding="utf-8").splitlines())
     return {d for d in map(digitos, lineas) if d}
+
+
+def marca(numero: str) -> str | None:
+    """«confiable», «bloqueado» o None, según lo que el usuario marcó en el panel."""
+    d = digitos(numero)
+    return (db.marcas().get(d) or {}).get("marca") if d else None
 
 
 def es_conocido(ll: Llamada, contactos: set[str]) -> bool:
@@ -163,7 +174,7 @@ class Telefonia:
             self.conectado, llamadas = False, []
             self._poner("sin_servicio", str(e)[:200])
         else:
-            if self.sesion is None:
+            if self.sesion is None and self.situacion != "bloqueando":
                 self._poner("esperando" if self.conectado else "sin_celular",
                             self.detalle if self.situacion == "esperando" else "")
         self._vivas = {x.ruta for x in llamadas if x.estado != "disconnected"}
@@ -178,7 +189,10 @@ class Telefonia:
             if elegida:
                 self._vistas.add(elegida.ruta)
                 try:
-                    self._atender(elegida)
+                    if marca(elegida.numero) == "bloqueado":
+                        self._despedir(elegida)
+                    else:
+                        self._atender(elegida)
                 except Exception as e:  # noqa: BLE001 - una llamada mala no debe apagar la telefonía
                     print(f"[telefonia] {e}")
                     self._poner("esperando", f"La última llamada falló: {e}")
@@ -191,12 +205,13 @@ class Telefonia:
         ll = llamadas[0]
         if ll.estado != "incoming" or ll.ruta in self._vistas:
             return None
-        if es_conocido(ll, leer_contactos()):
+        if es_conocido(ll, leer_contactos()) or marca(ll.numero) == "confiable":
             self._vistas.add(ll.ruta)
             return None
         timbra_desde = self._timbres.setdefault(ll.ruta, time.monotonic())
         if time.monotonic() - timbra_desde < ESPERA_S:
-            self._poner("timbrando", f"Entra {ll.numero or 'un número oculto'}")
+            extra = " (bloqueado)" if marca(ll.numero) == "bloqueado" else ""
+            self._poner("timbrando", f"Entra {ll.numero or 'un número oculto'}{extra}")
             return None
         return ll
 
@@ -241,10 +256,48 @@ class Telefonia:
             latido.set()
             if contestada and sesion:
                 self._poner("clasificando")
-                sesion.cerrar(self.clasificador, self.revisor)
+                r = sesion.cerrar(self.clasificador, self.revisor)
                 self.ultima = sesion.id
+                avisar(*texto_llamada(r["llamada"], r["clasificacion"]))
             self.sesion = None
             self._poner("esperando")
+
+    def _despedir(self, ll: Llamada) -> None:
+        """Número bloqueado: contesta, dice una frase y cuelga. No se clasifica ni se guarda."""
+        latido = threading.Event()
+
+        def seguir_llamada() -> None:
+            while not latido.wait(0.5):
+                self._consultar()
+
+        def sigue() -> bool:
+            return ll.ruta in self._vivas and not self._colgar.is_set()
+
+        self._colgar.clear()
+        contestada = False
+        try:
+            with self._crear_audio() as audio:
+                actual = next((x for x in self._consultar() if x.ruta == ll.ruta), None)
+                if actual is None or actual.estado != "incoming":
+                    return
+                audio.dirigir()
+                wav, _ = hablar(BLOQUEADO.format(usuario=self.usuario))
+                self.celular.contestar(ll)
+                contestada = True
+                self._poner("bloqueando", ll.numero)
+                threading.Thread(target=seguir_llamada, daemon=True).start()
+                try:
+                    audio.esperar_conexion(sigue)
+                    audio.decir(wav, sigue)
+                    time.sleep(0.4)
+                finally:
+                    self._colgar_si_vive(ll)
+        finally:
+            latido.set()
+            if contestada:
+                db.contar_colgada(digitos(ll.numero))
+                avisar("Rita: colgó a un número bloqueado", "No se guardó la llamada.")
+            self._poner("esperando", "Colgó a un número bloqueado" if contestada else "")
 
     def _conversar(self, sesion: Sesion, audio: AudioTelefono, saludo: bytes,
                    sigue: Callable[[], bool]) -> None:
