@@ -125,8 +125,9 @@ function verDetalle(id, { sinMover } = {}) {
     t.copiado ? `«${esc(t.copiado)}» puede venir de la lista de ejemplos, no del audio` : '',
     t.en_vivo !== undefined ? `En vivo entendió: «${esc(t.en_vivo || 'nada')}»` : '',
   ].filter(Boolean).map(n => ' · ' + n).join('');
-  const turnos = l.turnos.map(t =>
-    `<div class="burbuja ${t.hablante}">${esc(t.texto || '(silencio)')}<small>${t.hablante === 'rita' ? 'Rita' : 'Quien llama'} · ${t.t} s${notas(t)}</small></div>`).join('');
+  const marcados = Veredicto.resaltarTurnos(l.turnos, c.resaltado);
+  const turnos = l.turnos.map((t, i) =>
+    `<div class="burbuja ${t.hablante}">${t.texto ? (marcados[i] ?? esc(t.texto)) : '(silencio)'}<small>${t.hablante === 'rita' ? 'Rita' : 'Quien llama'} · ${t.t} s${notas(t)}</small></div>`).join('');
   const opciones = ['', ...Object.keys(meta.categorias)].map(k =>
     `<option value="${k}" ${k === (f.etiqueta_usuario || '') ? 'selected' : ''}>${k ? esc(nombre(k)) : 'Sin corregir'}</option>`).join('');
   const mediana = xs => {
@@ -148,14 +149,14 @@ function verDetalle(id, { sinMover } = {}) {
        ${Veredicto.notaDudosos(dudosos)}</div>
      <div class="seccion"><h3>Pistas</h3>${Veredicto.pistas(c, meta.pistas)}</div>
      <div class="seccion"><h3>Probabilidades del modelo</h3>${Veredicto.barras(c, meta.categorias)}</div>
-     <div class="seccion"><h3>Transcripción</h3>${Veredicto.revision(l)}<div class="chat">${turnos}</div></div>
+     <div class="seccion"><h3>Transcripción</h3>${Veredicto.revision(l)}${Veredicto.notaResaltado(c, meta.categorias)}<div class="chat">${turnos}</div></div>
      <div class="seccion"><h3>Corregir etiqueta</h3>
        <div class="fila"><div class="crece"><select id="corregir" aria-label="Etiqueta correcta">${opciones}</select></div>
          <button class="secundario" id="guardar">Guardar</button>
          <button class="peligro" id="borrar">Borrar registro</button></div></div>
      <div class="seccion"><h3>Detalles técnicos</h3>
        <p class="pequeno suave" style="margin:0">Clasificador: ${esc(c.modelo)} · Agente: ${esc(l.agente || 'formulario')}${med !== null ? ` · Latencia mediana del servidor: ${(med / 1000).toFixed(2)} s` : ''}${l.canal === 'telefono' ? ' · Llamada real del celular' : ''}${tot !== null ? ` · Espera de quien llama: ${(tot / 1000).toFixed(2)} s` : ''}<br>
-       Las pistas son indicios, no una explicación completa de la decisión.</p></div>`;
+       Las pistas son reglas fijas: indicios, no la decisión del modelo. El resaltado sí sale del modelo: se quita cada palabra y se mide cuánto baja su confianza.</p></div>`;
 
   $('volver').onclick = () => { location.hash = ''; };
   $('guardar').onclick = async () => {
@@ -235,6 +236,8 @@ async function probar() {
     body: JSON.stringify({ texto: $('texto-libre').value }) });
   const c = await r.json();
   $('res-probar').innerHTML = Veredicto.bloque(c, { nombres: meta.categorias }) +
+    (c.resaltado?.length ? `<div class="seccion"><h3>Lo que más pesó</h3><p class="texto-resaltado">${
+      Veredicto.resaltar($('texto-libre').value, c.resaltado)}</p>${Veredicto.notaResaltado(c, meta.categorias)}</div>` : '') +
     `<div class="seccion"><h3>Pistas</h3>${Veredicto.pistas(c, meta.pistas)}</div>` +
     `<div class="seccion"><h3>Probabilidades del modelo</h3>${Veredicto.barras(c, meta.categorias)}</div>`;
 }

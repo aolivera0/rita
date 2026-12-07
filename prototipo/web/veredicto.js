@@ -86,6 +86,48 @@ const Veredicto = (() => {
     </div>`;
   }
 
+  /** HTML del texto con las frases que pesaron marcadas. `desde`: dónde empieza este texto
+   *  dentro de lo que se clasificó (los turnos de quien llama, unidos con un espacio). */
+  function resaltar(texto, tramos = [], desde = 0) {
+    texto = texto || '';
+    let html = '', i = 0;
+    for (const t of [...tramos].sort((a, b) => a.inicio - b.inicio)) {
+      // Un tramo puede seguir en el turno siguiente: aquí va solo la parte de este turno.
+      const a = Math.max(t.inicio - desde, 0), b = Math.min(t.fin - desde, texto.length);
+      const parte = t.texto.slice(a + desde - t.inicio, b + desde - t.inicio);
+      // Si el texto cambió después de clasificar, no se marca nada en vez de marcar mal.
+      if (a >= b || a < i || texto.slice(a, b) !== parte || !/\w/.test(parte)) continue;
+      html += esc(texto.slice(i, a)) + `<mark class="peso" title="Pesó hacia el veredicto">${esc(parte)}</mark>`;
+      i = b;
+    }
+    return html + esc(texto.slice(i));
+  }
+
+  /** Los turnos de quien llama con su resaltado, en el mismo orden de `turnos`. */
+  function resaltarTurnos(turnos, tramos = []) {
+    let desde = 0;
+    return turnos.map(t => {
+      if (t.hablante !== 'llamante') return null;
+      const html = resaltar(t.texto, tramos, desde);
+      desde += (t.texto || '').length + 1;
+      return html;
+    });
+  }
+
+  function notaResaltado(c, nombres) {
+    if (!c.resaltado || !c.resaltado.length) return '';
+    return `<p class="pequeno suave">Resaltado: las palabras que más acercaron al modelo a «${
+      esc((nombres || {})[c.etiqueta] || TITULOS[c.etiqueta] || c.etiqueta)}». Si se quitan, la confianza baja.</p>`;
+  }
+
+  /** Las frases que pesaron, sueltas (cuando la transcripción no está a la vista). */
+  function frases(c, nombres) {
+    if (!c.resaltado || !c.resaltado.length) return '';
+    const orden = [...c.resaltado].sort((a, b) => b.peso - a.peso);
+    return `<p class="frases-peso">${orden.map(t => `<mark class="peso">${esc(t.texto)}</mark>`).join(' ')}</p>` +
+      notaResaltado(c, nombres);
+  }
+
   function pistas(c, nombresPista) {
     return `<ul class="pistas">${Object.entries(c.pistas).map(([k, v]) =>
       `<li class="${v >= 0.5 ? 'si' : ''}"><span>${esc((nombresPista || {})[k] || k)}</span><b>${v >= 0.5 ? 'Sí' : 'No'}</b></li>`).join('')}</ul>`;
@@ -103,5 +145,5 @@ const Veredicto = (() => {
   }
 
   return { bloque, revision, visible, pistas, barras, esc, quien, dato, notaDudosos, AVISO_DUDOSO,
-           TITULOS };
+           TITULOS, resaltar, resaltarTurnos, notaResaltado, frases };
 })();

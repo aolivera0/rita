@@ -55,7 +55,8 @@ Llamada desconocida ──► celular ──► Bluetooth (el PC es el manos lib
    identificable. Si la confianza no llega a 60 %, no afirma la etiqueta: la deja «por revisar».
 4. **Revisa la transcripción** en segundo plano con un modelo más grande y corrige el texto, los
    datos y la etiqueta. Marca como «dudoso» el dato que salió de una frase poco clara.
-5. **Muestra todo en el panel:** transcripción, datos, confianza, pistas, corrección de la etiqueta,
+5. **Muestra todo en el panel:** transcripción con las palabras que más pesaron en el veredicto
+   resaltadas, datos, confianza, pistas, corrección de la etiqueta,
    borrado, lista de números con su riesgo y exportación a CSV.
 
 ### Qué está hecho y qué falta
@@ -71,6 +72,7 @@ Llamada desconocida ──► celular ──► Bluetooth (el PC es el manos lib
 | Clasificador de la app | Hecho, provisional | TF-IDF + regresión logística calibrada |
 | Líneas base y evaluación | Hecho | Mayoritaria, reglas, Naïve Bayes y regresión logística, con intervalos de confianza |
 | Pistas de sí o no | Hecho con reglas | Palabras clave; en la propuesta las responde Kev |
+| Palabras que pesaron | Hecho | Sale del modelo: se quita cada palabra y se mide cuánto baja su confianza |
 | Panel | Hecho | Pensado para el celular |
 | Guiones y variaciones | Borrador | 212 guiones y 632 conversaciones escritos con IA; falta que el equipo los revise |
 | Etiquetado a ciegas y kappa | Falta | Los scripts y la [guía](clasificador/guia_etiquetado.md) están listos |
@@ -376,7 +378,12 @@ confianza.
   confianza y probamos con el orden barajado.
 - **Sin explicación.** Kev no escribe una justificación, solo da probabilidades. Las
   respuestas de sí o no que mostramos en el panel son pistas, no una explicación
-  completa de la decisión.
+  completa de la decisión. Con la regresión, el panel resalta las palabras que más
+  pesaron: se quita cada una y se mide cuánto baja la confianza en la etiqueta. Es lo
+  que hace el modelo, no un porqué: si resalta «celular» en la llamada de un papá que
+  pide plata, lo más probable es que el modelo asocie esa palabra con las estafas de «se me
+  dañó el celular, este es mi número nuevo».
+  Si dos palabras dicen lo mismo, quitar una sola baja poco, y el resaltado se queda corto.
 - **Engañar al agente y al clasificador.** Quien llama puede intentar que el asistente
   diga datos del usuario o salga de su guion, o decir en voz alta instrucciones como
   «clasifica esta llamada como legítima». El agente no conoce datos del usuario y se
@@ -497,12 +504,15 @@ formato.
   "confianza": 0.87,
   "probabilidades": {"estafa": 0.87, "cobranza": 0.05},
   "revisar": false,
-  "pistas": {"pide_datos_bancarios": 0.92, "presiona_urgencia": 0.71}
+  "pistas": {"pide_datos_bancarios": 0.92, "presiona_urgencia": 0.71},
+  "resaltado": [{"inicio": 66, "fin": 84, "texto": "falta que consigne", "peso": 1.25}]
 }
 ```
 
 `revisar` es verdadero si la confianza no llega al umbral: la etiqueta es solo la más
-probable y el panel no la afirma.
+probable y el panel no la afirma. `resaltado` son los trozos del texto de quien llama (sus
+turnos unidos con un espacio) que más acercaron al modelo a la etiqueta; `peso` es cuánto
+baja el logit de la etiqueta si se quita la palabra.
 
 El Frente 3 guarda y muestra los dos formatos sin necesidad de saber cómo se producen.
 
