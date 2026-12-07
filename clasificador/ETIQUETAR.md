@@ -59,5 +59,11 @@ python acuerdo.py        # kappa por par, desacuerdos y etiquetas finales
 
 `acuerdo.py` deja en `datos/desacuerdos.csv` las conversaciones en las que no coincidieron
 (con el código, no con la categoría del guion). Las discutimos entre los tres, anotamos la
-decisión en `datos/resoluciones.csv` (`codigo,etiqueta,razon`) y volvemos a correrlo. Luego
+decisión en `datos/resoluciones.csv` (`codigo,etiqueta,razon`) y volvemos a correrlo.
+
+Para los 16 desacuerdos de esta ronda, `resoluciones.csv` ya trae una columna `sugerida` con
+una propuesta y su razón según la guía. Si los tres están de acuerdo, se copia en `etiqueta`;
+si no, se escribe la que decidan y se cambia la razón. Mientras `etiqueta` esté vacía, la
+conversación no entra al entrenamiento ni a la evaluación. Las marcadas «PARA DISCUTIR» son
+las que más vale la pena hablar. Luego
 se reentrena, se congela la prueba y se hace la evaluación final.

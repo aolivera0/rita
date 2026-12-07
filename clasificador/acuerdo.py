@@ -24,7 +24,7 @@ from pathlib import Path
 from sklearn.metrics import cohen_kappa_score
 
 from rita_clasificador.datos import (CATEGORIAS, DATOS, DESCARTAR, RAIZ, codigo, escribir_csv, id_de_fila,
-                                     leer_csv, leer_jsonl, texto_llamante)
+                                     leer_csv, leer_jsonl, normalizar_etiqueta, texto_llamante)
 
 
 def interpretar(k: float) -> str:
@@ -53,7 +53,7 @@ def main() -> int:
         for f in filas:
             cid = id_de_fila(f, por_codigo)
             if f.get("etiqueta") and cid:
-                etiquetas[cid][anotador] = f["etiqueta"].strip().lower()
+                etiquetas[cid][anotador] = normalizar_etiqueta(f["etiqueta"])
 
     lineas = [f"# Acuerdo entre anotadores", "", f"Generado: {datetime.now():%Y-%m-%d %H:%M}", "",
               "| Anotador | Conversaciones etiquetadas |", "|---|---|"]
@@ -95,7 +95,8 @@ def main() -> int:
         if len(valores) == 1:
             finales.append({"id": cid, "etiqueta": valores.pop(), "origen": "acuerdo" if len(e) > 1 else "una_persona"})
         elif cid in resoluciones and resoluciones[cid].get("etiqueta"):
-            finales.append({"id": cid, "etiqueta": resoluciones[cid]["etiqueta"], "origen": "resolucion"})
+            finales.append({"id": cid, "etiqueta": normalizar_etiqueta(resoluciones[cid]["etiqueta"]),
+                            "origen": "resolucion"})
         else:
             c = conversaciones.get(cid)
             # Con el código y no el id, para discutirlo sin ver la categoría del guion.
