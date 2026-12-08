@@ -1,0 +1,9 @@
+{
+ "modelo": "jaredpalmer/kev-4b@v1.0",
+ "dtype": "fp16",
+ "idiomas": [
+  "en",
+  "es"
+ ],
+ "n_perm": 6
+}
