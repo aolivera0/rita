@@ -148,6 +148,44 @@ Kev corre aparte (Colab o Kaggle, necesita GPU). Su cuaderno solo tiene que escr
 con `id`, `etiqueta` y `prob_<categoria>` para el conjunto de validación, y `evaluar.py
 --predicciones` lo mide con exactamente las mismas métricas.
 
+### Probar Kev en Colab
+
+[`kev/kev_validacion.ipynb`](kev/kev_validacion.ipynb) prueba
+[Kev-4B](https://huggingface.co/jaredpalmer/kev-4b) (versión 1.0) **sin ajuste** en
+validación, en una T4 gratuita de Colab:
+
+1. `python kev/exportar.py` deja `kev/validacion.jsonl`: las 132 conversaciones de validación,
+   con el id y lo que dijo quien llama, sin la etiqueta. La prueba no se exporta.
+2. En Colab, con GPU T4, abran el cuaderno, *Ejecutar todo* y suban ese archivo cuando lo pida.
+   Instala Kev, arranca su servidor en float16 (la T4 no tiene bf16) y le pregunta la categoría,
+   con las definiciones y las reglas de frontera de la [guía](guia_etiquetado.md), y las seis
+   pistas de sí o no. Lo hace con las preguntas en inglés, el idioma de Kev, y en español, y
+   repite la categoría con 6 órdenes de las opciones para ver si la respuesta cambia. La
+   primera vez tarda de 20 a 30 minutos, casi todo en instalar y bajar el modelo base.
+3. Descompriman `kev_resultados.zip` en `kev/` y midan:
+
+   ```bash
+   python evaluar.py --predicciones kev/kev_validacion_en.csv --nombre kev-4b-en
+   python evaluar.py --predicciones kev/kev_validacion_es.csv --nombre kev-4b-es
+   ```
+
+Lo que tiene que superar, en las mismas 132 conversaciones (`python evaluar.py`, 7 de
+diciembre): `regresion_calibrada` con F1 0,864 (0,778–0,911), 33 % de legítimas mal marcadas
+(9 de 27), 92 % de estafas detectadas y ECE 0,048. Con tan pocas conversaciones, una diferencia
+de pocos puntos no dice nada.
+
+Kev está documentado solo para inglés, y su ficha no lo da por bueno en una T4 (pide unos
+16 GB libres y bf16). Si en fp16 salen NaN o se acaba la memoria, el cuaderno dice cómo
+pasar a Kev-0.8B en fp32.
+
+**Resultado (7 de diciembre, [análisis](kev/ANALISIS.md)).** Kev-4B sin ajuste, con las preguntas
+en inglés, empata con la regresión: F1 0,868 contra 0,864 (diferencia +0,005, IC −0,096 a
++0,090), las mismas 9 legítimas mal marcadas de 27 y 32 de 36 estafas contra 33. En español
+pierde (F1 0,785). Su confianza no sirve tal como viene (ECE 0,264: dice 59 % y acierta 86 %) y
+su etiqueta cambia con el orden de las opciones en 13 % de las conversaciones. Se equivoca en
+casos distintos que la regresión, así que combinarlos es lo más prometedor, pero hay que
+medirlo en datos nuevos. La app sigue con la regresión.
+
 ## El modelo de la app
 
 ```bash

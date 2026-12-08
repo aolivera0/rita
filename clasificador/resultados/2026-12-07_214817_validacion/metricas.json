@@ -1,0 +1,77 @@
+{
+ "conjunto": "validacion",
+ "fuente": "texto del guion",
+ "commit": "74eb677",
+ "entrenamiento": 372,
+ "evaluacion": 132,
+ "modelos": {
+  "kev-4b-en": {
+   "n": 132,
+   "exactitud": 0.8560606060606061,
+   "f1_macro": 0.8681442577030812,
+   "f1_macro_ic95": [
+    0.7471702588489854,
+    0.925715668541291
+   ],
+   "legitimas": 27,
+   "legitimas_mal_marcadas": 0.3333333333333333,
+   "legitimas_mal_marcadas_ic95": [
+    0.1864305444359335,
+    0.5217558012789452
+   ],
+   "legitimas_marcadas_estafa": 0.18518518518518517,
+   "estafas": 36,
+   "estafas_detectadas": 0.8888888888888888,
+   "estafas_detectadas_ic95": [
+    0.7468487098496367,
+    0.9559343109125816
+   ],
+   "por_clase": {
+    "estafa": {
+     "precision": 0.8205128205128205,
+     "recall": 0.8888888888888888,
+     "f1": 0.8533333333333334,
+     "soporte": 36
+    },
+    "comercial": {
+     "precision": 0.9411764705882353,
+     "recall": 0.9411764705882353,
+     "f1": 0.9411764705882353,
+     "soporte": 17
+    },
+    "cobranza": {
+     "precision": 0.7222222222222222,
+     "recall": 0.9285714285714286,
+     "f1": 0.8125,
+     "soporte": 14
+    },
+    "encuesta": {
+     "precision": 1.0,
+     "recall": 0.9230769230769231,
+     "f1": 0.96,
+     "soporte": 13
+    },
+    "legitima": {
+     "precision": 0.8571428571428571,
+     "recall": 0.6666666666666666,
+     "f1": 0.75,
+     "soporte": 27
+    },
+    "equivocada": {
+     "precision": 0.9166666666666666,
+     "recall": 0.8461538461538461,
+     "f1": 0.88,
+     "soporte": 13
+    },
+    "no_identificable": {
+     "precision": 0.8461538461538461,
+     "recall": 0.9166666666666666,
+     "f1": 0.88,
+     "soporte": 12
+    }
+   },
+   "ece": 0.26365
+  }
+ },
+ "extras": {}
+}

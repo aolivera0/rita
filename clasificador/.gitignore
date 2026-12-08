@@ -4,3 +4,5 @@ datos/ejemplo/
 prompts/
 datos/externos/
 modelo/
+kev/validacion.jsonl
+kev/*.zip
