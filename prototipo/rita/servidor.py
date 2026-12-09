@@ -276,6 +276,15 @@ def estilos() -> FileResponse:
     return _pagina(ESTATICO / "estilos.css")
 
 
+@app.get("/fuentes/{archivo}")
+def fuente(archivo: str) -> FileResponse:
+    ruta = ESTATICO / "fuentes" / archivo
+    # Solo los .woff2 de la carpeta, sin rutas relativas.
+    if "/" in archivo or not archivo.endswith(".woff2") or not ruta.is_file():
+        raise HTTPException(404)
+    return FileResponse(ruta, media_type="font/woff2", headers={"Cache-Control": "max-age=86400"})
+
+
 @app.get("/veredicto.js")
 def veredicto_js() -> FileResponse:
     return _pagina(ESTATICO / "veredicto.js", media_type="text/javascript")

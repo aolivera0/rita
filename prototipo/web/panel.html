@@ -8,9 +8,9 @@
 <script src="/veredicto.js"></script>
 </head>
 <body>
-<header>
-  <h1>Rita <span>· panel</span></h1>
-  <nav><a href="/">Llamada</a><a href="/panel" class="activo">Panel</a></nav>
+<header class="barra">
+  <a class="marca" href="/panel"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h8l6 8" stroke="#e21d2d"/><path d="M30 8h-8l-6 8" stroke="#2f62f5"/><path d="M2 24h8l6-8" stroke="#ffc20e"/><path d="M30 24h-8l-6-8" stroke="#22b14c"/><circle cx="16" cy="16" r="5.5" fill="#0b1230" stroke="#f5f3ea" stroke-width="3"/></svg>Rita</a>
+  <nav aria-label="Pantallas"><a href="/">Llamada</a><a href="/panel" class="activo" aria-current="page">Panel</a></nav>
 </header>
 <main>
   <div class="pestanas" role="tablist" aria-label="Secciones del panel">
@@ -22,9 +22,9 @@
 
   <section id="p-llamadas" class="rejilla maestro-detalle">
     <div class="columna-lista">
-      <div class="barra-lista"><span class="suave pequeno">Números</span><span id="ojo-lista"></span></div>
+      <div class="barra-lista"><span>Llamadas recibidas</span><span id="ojo-lista"></span></div>
       <div class="lista" id="lista"></div>
-      <p id="vacio" class="suave oculto">Todavía no hay llamadas. Haz una desde la pestaña <a href="/">Llamada</a>.</p>
+      <p id="vacio" class="suave vacio-lista oculto">Todavía no hay llamadas. Cuando Rita conteste una, aparece aquí; también puedes hacer una de prueba en <a href="/">Llamada</a>.</p>
     </div>
     <div class="tarjeta" id="detalle" tabindex="-1"><p class="suave" style="margin:0">Escoge una llamada para ver el detalle.</p></div>
   </section>
@@ -32,7 +32,7 @@
   <section id="p-numeros" class="tarjeta oculto">
     <div class="fila" style="justify-content:space-between;margin-bottom:12px">
       <h2 style="margin:0">Números que han llamado</h2>
-      <div class="fila"><span id="ojo-numeros"></span><a class="boton" href="/api/numeros.csv">Exportar CSV</a></div>
+      <div class="fila"><span id="ojo-numeros"></span><a class="boton secundario" href="/api/numeros.csv">Exportar CSV</a></div>
     </div>
     <div class="tabla-scroll"><table id="tabla-numeros"></table></div>
     <p class="pequeno suave">El riesgo sale de la peor etiqueta que ha tenido el número (con las correcciones del usuario). Es una sugerencia: la lista no se publica ni se comparte sin revisión.</p>
@@ -44,7 +44,7 @@
     <div class="tarjeta">
       <h2>Clasificar una transcripción</h2>
       <textarea id="texto-libre" placeholder="Pega lo que dijo quien llama…">Buenas tardes, le habla Carlos del área de seguridad del Banco Andino. Detectamos un movimiento sospechoso en su tarjeta. Necesito que me confirme la clave que le llegó por mensaje, es urgente.</textarea>
-      <p style="margin:10px 0 0"><button id="btn-probar">Clasificar</button></p>
+      <p style="margin:12px 0 0"><button id="btn-probar" class="avanzar">Clasificar</button></p>
     </div>
     <div class="tarjeta" id="res-probar"><p class="suave" style="margin:0">Aquí sale la etiqueta, la confianza y las pistas.</p></div>
   </section>
@@ -58,6 +58,7 @@ $('ojo-numeros').outerHTML = Veredicto.ojo();
 let meta = { categorias: {}, por_revisar: {}, pistas: {}, metricas: {} };
 let filas = [], seleccion = null;
 const nombre = k => meta.categorias[k] || meta.por_revisar[k] || k;
+const segundos = t => Number(t || 0).toLocaleString('es-CO', { maximumFractionDigits: 1 }) + ' s';
 const fecha = s => new Date(s).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 const ancho = matchMedia('(min-width: 860px)');
 const FLECHA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
@@ -99,11 +100,11 @@ async function cargar({ sinMover } = {}) {
   $('vacio').classList.toggle('oculto', filas.length > 0);
   $('lista').innerHTML = filas.map(f => {
     const l = f.llamada, c = f.clasificacion, et = Veredicto.visible(c, f.etiqueta_usuario);
-    const quien = Veredicto.quien(l.datos, l.dudosos, ' · ') || 'Sin datos';
-    return `<button class="item" data-id="${esc(l.id)}">
-      <strong>${Veredicto.numero(l.numero)}${marcaNum(f.marca)}</strong><span class="chip ${et}">${esc(nombre(et))}</span>
-      <span class="suave pequeno">${esc(quien)}</span>
-      <span class="suave pequeno">${fecha(l.inicio)}</span></button>`;
+    const quien = Veredicto.quien(l.datos, l.dudosos, ' · ') || 'No dijo quién era';
+    return `<button class="item cat-${et}${f.marca === 'bloqueado' ? ' bloqueado' : ''}" data-id="${esc(l.id)}">
+      <span class="parada" aria-hidden="true"></span>
+      <strong>${esc(quien)}${marcaNum(f.marca)}</strong><span class="chip ${et}">${esc(nombre(et))}</span>
+      <span class="linea2">${Veredicto.numero(l.numero || 'Número oculto')} · ${fecha(l.inicio)}</span></button>`;
   }).join('');
   document.querySelectorAll('.item').forEach(b => b.onclick = () => abrir(b.dataset.id));
 
@@ -137,7 +138,7 @@ function verDetalle(id, { sinMover } = {}) {
   ].filter(Boolean).map(n => ' · ' + n).join('');
   const marcados = Veredicto.resaltarTurnos(l.turnos, c.resaltado);
   const turnos = l.turnos.map((t, i) =>
-    `<div class="burbuja ${t.hablante}">${t.texto ? (marcados[i] ?? esc(t.texto)) : '(silencio)'}<small>${t.hablante === 'rita' ? 'Rita' : 'Quien llama'} · ${t.t} s${notas(t)}</small></div>`).join('');
+    `<div class="burbuja ${t.hablante}"><span class="quien">${t.hablante === 'rita' ? 'Rita' : 'Quien llama'}</span><p>${t.texto ? (marcados[i] ?? esc(t.texto)) : '(silencio)'}</p><small>${segundos(t.t)}${notas(t)}</small></div>`).join('');
   const opciones = ['', ...Object.keys(meta.categorias)].map(k =>
     `<option value="${k}" ${k === (f.etiqueta_usuario || '') ? 'selected' : ''}>${k ? esc(nombre(k)) : 'Sin corregir'}</option>`).join('');
   const mediana = xs => {
@@ -147,14 +148,13 @@ function verDetalle(id, { sinMover } = {}) {
   };
   const med = mediana(l.latencias_ms), tot = mediana(l.latencias_totales_ms);
   const dudosos = l.dudosos || [];
-  const dato = k => Veredicto.dato(l.datos[k], dudosos.includes(k));
   const botonMarca = (m, texto, clase = 'secundario') =>
     `<button class="${clase}" type="button" data-marca="${m}">${texto}</button>`;
   const seccionNumero = !/\d/.test(l.numero || '')
     ? `<div class="seccion"><h3>Este número</h3><p class="pequeno suave" style="margin:0">Llamó con número oculto: no se puede marcar.</p></div>`
     : `<div class="seccion"><h3>Este número</h3>
        <p class="pequeno" style="margin:0 0 10px">${f.marca ? `<b>${MARCAS[f.marca][0]}.</b> ${MARCAS[f.marca][1]}` : 'Sin marcar: si vuelve a llamar, Rita contesta y pregunta.'}</p>
-       <div class="fila">${f.marca === 'confiable' ? botonMarca('', 'Quitar la confianza') : botonMarca('confiable', 'Confiar en este número')}
+       <div class="acciones-numero">${f.marca === 'confiable' ? botonMarca('', 'Quitar la confianza') : botonMarca('confiable', 'Confiar en este número')}
          ${f.marca === 'bloqueado' ? botonMarca('', 'Desbloquear') : botonMarca('bloqueado', 'Bloquear', 'secundario peligro-suave')}</div></div>`;
 
   $('detalle').innerHTML =
@@ -162,21 +162,22 @@ function verDetalle(id, { sinMover } = {}) {
      <div class="cabecera-detalle"><div class="fila-numero"><h2 class="titulo-detalle">${Veredicto.numero(l.numero)}</h2>${Veredicto.ojo()}</div>
        <p class="suave pequeno">${fecha(l.inicio)}</p></div>` +
     Veredicto.bloque(c, { datos: l.datos, dudosos, corregida: f.etiqueta_usuario, nombres: meta.categorias }) +
+    `<div class="seccion"><h3>Trayecto de la llamada</h3>${Veredicto.trayecto(l.datos, dudosos, { fin: Veredicto.titular(c, f.etiqueta_usuario, meta.categorias) })}
+       ${Veredicto.notaDudosos(dudosos)}</div>` +
     seccionNumero +
-    `<div class="seccion"><h3>Lo que Rita averiguó</h3><dl class="datos">
-       <dt>Nombre</dt>${dato('nombre')}<dt>Entidad</dt>${dato('entidad')}<dt>Motivo</dt>${dato('motivo')}</dl>
-       ${Veredicto.notaDudosos(dudosos)}</div>
+    `
      <div class="seccion"><h3>Pistas</h3>${Veredicto.pistas(c, meta.pistas)}</div>
      <div class="seccion"><h3>Probabilidades del modelo</h3>${Veredicto.barras(c, meta.categorias)}</div>
      <div class="seccion"><h3>Transcripción</h3>${Veredicto.revision(l)}${Veredicto.notaResaltado(c, meta.categorias)}<div class="chat">${turnos}</div></div>
      <div class="seccion"><h3>Corregir etiqueta</h3>
-       <div class="fila"><div class="crece"><select id="corregir" aria-label="Etiqueta correcta">${opciones}</select></div>
-         <button class="secundario" id="guardar">Guardar</button>
-         <button class="peligro" id="borrar">Borrar registro</button></div></div>
+       <div class="acciones-peligro"><div class="fila crece"><div class="crece"><select id="corregir" aria-label="Etiqueta correcta">${opciones}</select></div>
+         <button class="secundario" id="guardar">Guardar</button></div>
+         <button class="secundario peligro-suave" id="borrar">Borrar registro</button></div></div>
      <div class="seccion"><h3>Detalles técnicos</h3>
        <p class="pequeno suave" style="margin:0">Clasificador: ${esc(c.modelo)} · Agente: ${esc(l.agente || 'formulario')}${med !== null ? ` · Latencia mediana del servidor: ${(med / 1000).toFixed(2)} s` : ''}${l.canal === 'telefono' ? ' · Llamada real del celular' : ''}${tot !== null ? ` · Espera de quien llama: ${(tot / 1000).toFixed(2)} s` : ''}<br>
        Las pistas son reglas fijas: indicios, no la decisión del modelo. El resaltado sí sale del modelo: se quita cada palabra y se mide cuánto baja su confianza.</p></div>`;
 
+  $('detalle').className = 'tarjeta cat-' + Veredicto.visible(c, f.etiqueta_usuario);
   $('volver').onclick = () => { location.hash = ''; };
   document.querySelectorAll('#detalle [data-marca]').forEach(b => b.onclick = async () => {
     b.disabled = true;
@@ -222,7 +223,7 @@ async function cargarNumeros() {
   const ns = await (await fetch('/api/numeros')).json();
   $('tabla-numeros').innerHTML = '<tr><th>Número</th><th>Llamadas</th><th>Etiqueta más frecuente</th><th>Riesgo</th><th>Última</th></tr>' +
     (ns.length ? ns.map(n => `<tr><td>${Veredicto.numero(n.numero)}${marcaNum(n.marca)}${n.colgadas ? `<br><span class="suave pequeno">Rita le colgó ${n.colgadas === 1 ? '1 vez' : n.colgadas + ' veces'}</span>` : ''}</td><td>${n.llamadas}</td>
-      <td>${esc(nombre(n.etiqueta_frecuente))}</td><td><span class="chip ${n.riesgo}">${n.riesgo}</span></td>
+      <td><span class="chip ${esc(n.etiqueta_frecuente)}">${esc(nombre(n.etiqueta_frecuente))}</span></td><td><span class="chip ${n.riesgo}">${n.riesgo}</span></td>
       <td>${fecha(n.ultima)}</td></tr>`).join('') : '<tr><td colspan="5" class="suave">Sin números todavía.</td></tr>');
 }
 
@@ -260,6 +261,7 @@ async function probar() {
   const r = await fetch('/api/clasificar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ texto: $('texto-libre').value }) });
   const c = await r.json();
+  $('res-probar').className = 'tarjeta cat-' + Veredicto.visible(c);
   $('res-probar').innerHTML = Veredicto.bloque(c, { nombres: meta.categorias }) +
     (c.resaltado?.length ? `<div class="seccion"><h3>Lo que más pesó</h3><p class="texto-resaltado">${
       Veredicto.resaltar($('texto-libre').value, c.resaltado)}</p>${Veredicto.notaResaltado(c, meta.categorias)}</div>` : '') +

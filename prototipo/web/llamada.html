@@ -8,30 +8,30 @@
 <script src="/veredicto.js"></script>
 </head>
 <body>
-<header>
-  <h1>Rita <span>· prototipo</span></h1>
-  <nav><a href="/" class="activo">Llamada</a><a href="/panel">Panel</a></nav>
+<header class="barra">
+  <a class="marca" href="/"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h8l6 8" stroke="#e21d2d"/><path d="M30 8h-8l-6 8" stroke="#2f62f5"/><path d="M2 24h8l6-8" stroke="#ffc20e"/><path d="M30 24h-8l-6-8" stroke="#22b14c"/><circle cx="16" cy="16" r="5.5" fill="#0b1230" stroke="#f5f3ea" stroke-width="3"/></svg>Rita</a>
+  <nav aria-label="Pantallas"><a href="/" class="activo" aria-current="page">Llamada</a><a href="/panel">Panel</a></nav>
 </header>
 <main>
-  <section class="tarjeta oculto" id="telefono" style="margin-bottom:16px">
-    <h2>Teléfono</h2>
+  <section class="tarjeta oculto" id="telefono" style="margin-bottom:20px">
+    <h2>Teléfono en vivo</h2>
     <div class="fila" style="align-items:center;justify-content:space-between">
       <div class="estado" aria-live="polite" style="margin:0"><div class="punto" id="tel-punto"></div><span id="tel-estado"></span><span id="ojo-tel"></span></div>
       <button id="tel-colgar" class="peligro oculto" type="button">Colgar</button>
-      <a id="tel-ultima" class="boton oculto">Ver la última llamada</a>
+      <a id="tel-ultima" class="boton secundario oculto">Ver la última llamada</a>
     </div>
     <div class="chat oculto" id="tel-chat" role="log" aria-live="polite" aria-label="Llamada del celular"></div>
   </section>
   <div class="rejilla">
     <section class="tarjeta">
       <h2>Llamada de prueba</h2>
-      <p class="suave pequeno" style="margin-top:0">Haz de cuenta que eres quien llama desde un número desconocido. Rita contesta, te pregunta quién eres, de dónde llamas y qué necesitas, y al colgar clasifica la llamada.</p>
+      <p class="suave" style="margin-top:0;max-width:62ch">Haz de cuenta que eres quien llama desde un número desconocido. Rita contesta, te pregunta quién eres, de dónde llamas y qué necesitas, y al colgar clasifica la llamada.</p>
       <div class="fila">
         <div class="crece">
           <label for="numero">Número que llama</label>
           <input id="numero" inputmode="tel">
         </div>
-        <button id="llamar">Llamar</button>
+        <button id="llamar" class="avanzar">Llamar</button>
         <button id="colgar" class="peligro oculto">Colgar</button>
       </div>
 
@@ -55,11 +55,7 @@
     <aside style="display:grid;gap:16px;align-content:start">
       <section class="tarjeta">
         <h2>Lo que Rita averiguó</h2>
-        <dl class="datos">
-          <dt>Nombre</dt><dd id="d-nombre" class="vacio">—</dd>
-          <dt>Entidad</dt><dd id="d-entidad" class="vacio">—</dd>
-          <dt>Motivo</dt><dd id="d-motivo" class="vacio">—</dd>
-        </dl>
+        <div id="trayecto-vivo"></div>
         <div id="nota-dudosos"></div>
       </section>
       <section class="tarjeta">
@@ -102,23 +98,28 @@ function ocultarError() { $('error').classList.add('oculto'); reintento = null; 
 function burbuja(quien, texto, extra) {
   const b = document.createElement('div');
   b.className = 'burbuja ' + quien;
-  b.textContent = texto || '(silencio)';
+  if (!quien.startsWith('sistema')) {
+    const q = document.createElement('span');
+    q.className = 'quien';
+    q.textContent = quien.startsWith('rita') ? 'Rita' : 'Quien llama';
+    b.appendChild(q);
+  }
+  const p = document.createElement('p');
+  p.textContent = texto || '(silencio)';
+  b.appendChild(p);
   if (extra) { const s = document.createElement('small'); s.textContent = extra; b.appendChild(s); }
   $('chat').appendChild(b);
   $('chat').scrollTop = $('chat').scrollHeight;
   return b;
 }
 
-function mostrarDatos(d, dudosos = []) {
-  for (const k of ['nombre', 'entidad', 'motivo']) {
-    const plantilla = document.createElement('template');
-    plantilla.innerHTML = Veredicto.dato(d[k], dudosos.includes(k));
-    const nuevo = plantilla.content.firstElementChild;
-    nuevo.id = 'd-' + k;
-    $('d-' + k).replaceWith(nuevo);
-  }
+// Cada dato que Rita averigua enciende su estación; al colgar, el trayecto llega al veredicto.
+function mostrarDatos(d, dudosos = [], fin) {
+  $('trayecto-vivo').classList.remove('aparece');
+  $('trayecto-vivo').innerHTML = Veredicto.trayecto(d, dudosos, { vertical: true, fin });
   $('nota-dudosos').innerHTML = Veredicto.notaDudosos(dudosos);
 }
+mostrarDatos({});
 
 function mediana(xs) {
   const o = [...xs].sort((a, b) => a - b), m = Math.floor(o.length / 2);
@@ -253,7 +254,7 @@ async function enviarTurno({ audio, texto }) {
   if (audio) fd.append('audio', audio, 'turno.wav'); else fd.append('texto', texto);
   try {
     const d = await pedir(`/api/llamadas/${estado.id}/turno`, { method: 'POST', body: fd });
-    propia.textContent = d.transcripcion || '(silencio)';
+    propia.querySelector('p').textContent = d.transcripcion || '(silencio)';
     propia.classList.remove('pendiente');
     mostrarDatos(d.datos, d.dudosos);
     mostrarLatencia(d.tiempos_ms, !audio);
@@ -359,13 +360,15 @@ async function colgar(quien = 'usuario') {
 
 function pintarResultado(d, id) {
   const c = d.clasificacion;
+  $('resultado').className = 'resultado cat-' + Veredicto.visible(c);
+  mostrarDatos(d.llamada.datos, d.llamada.dudosos, Veredicto.titular(c, null, meta.categorias));
   $('resultado').innerHTML =
     Veredicto.revision(d.llamada) +
     Veredicto.bloque(c, { datos: d.llamada.datos, dudosos: d.llamada.dudosos, nombres: meta.categorias }) +
     (c.resaltado?.length ? `<div class="seccion"><h3>Lo que más pesó</h3>${Veredicto.frases(c, meta.categorias)}</div>` : '') +
     `<div class="seccion"><h3>Pistas</h3>${Veredicto.pistas(c, meta.pistas)}</div>` +
     `<div class="seccion"><h3>Probabilidades del modelo</h3>${Veredicto.barras(c, meta.categorias)}</div>` +
-    `<p style="margin:14px 0 0"><a class="boton" href="/panel#${encodeURIComponent(id)}">Ver esta llamada en el panel</a></p>`;
+    `<p style="margin:22px 0 0"><a class="boton" href="/panel#${encodeURIComponent(id)}">Ver esta llamada en el panel</a></p>`;
 }
 
 // La transcripción se revisa al colgar: cuando termina, se actualiza el resultado.
@@ -377,7 +380,6 @@ function esperarRevision(d, id) {
     try { nueva = await pedir('/api/llamadas/' + id); } catch (e) { if (e.status === 404) return; }
     if (nueva.llamada.revision?.estado !== 'pendiente') {
       pintarResultado(nueva, id);
-      mostrarDatos(nueva.llamada.datos, nueva.llamada.dudosos);
     } else esperarRevision(nueva, id);
   }, 2000);
 }
@@ -388,8 +390,10 @@ function mostrarResultado(d, id) {
   pintarResultado(d, id);
   esperarRevision(d, id);
   r.classList.remove('oculto', 'aparece');
+  $('trayecto-vivo').classList.remove('aparece');
   void r.offsetWidth;
   r.classList.add('aparece');
+  $('trayecto-vivo').classList.add('aparece');
   // Salto directo (el desplazamiento suave se queda a medias en algunos navegadores);
   // la animación del bloque marca el momento.
   window.scrollTo({ top: r.getBoundingClientRect().top + window.scrollY - 16, behavior: 'auto' });
@@ -434,7 +438,7 @@ async function vigilarTelefono() {
     const chat = $('tel-chat');
     chat.classList.remove('oculto');
     chat.innerHTML = t.llamada.turnos.map(x =>
-      `<div class="burbuja ${x.hablante}">${Veredicto.esc(x.texto || '(silencio)')}</div>`).join('');
+      `<div class="burbuja ${x.hablante}"><span class="quien">${x.hablante === 'rita' ? 'Rita' : 'Quien llama'}</span><p>${Veredicto.esc(x.texto || '(silencio)')}</p></div>`).join('');
     chat.scrollTop = chat.scrollHeight;
   }
   setTimeout(vigilarTelefono, t.llamada ? 600 : 1500);
