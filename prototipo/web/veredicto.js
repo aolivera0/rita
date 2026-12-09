@@ -10,10 +10,6 @@ const Veredicto = (() => {
     equivocada: 'Número equivocado',
     no_identificable: 'No se pudo identificar',
   };
-  const TONO = {
-    estafa: 'rojo', comercial: 'ambar', cobranza: 'ambar', encuesta: 'ambar',
-    legitima: 'verde', equivocada: 'neutro', no_identificable: 'neutro',
-  };
   // Cada pista que dio «sí», dicha como parte de una frase.
   const RAZONES = {
     pide_datos_bancarios: 'pidió datos bancarios, claves o códigos',
@@ -37,10 +33,18 @@ const Veredicto = (() => {
       .map(k => datos[k] + (dudosos.includes(k) ? ' (?)' : '')).join(sep);
   }
 
-  /** Un dato de una lista <dl class="datos">, con su marca si quedó dudoso. */
-  function dato(v, dudoso) {
-    if (!v || v === NO_DIJO) return `<dd class="vacio">${v ? 'No lo dijo' : '—'}</dd>`;
-    return `<dd>${esc(v)}${dudoso ? ` <span class="chip dudoso" title="${AVISO_DUDOSO}">dudoso</span>` : ''}</dd>`;
+  /** Trayecto de la llamada: quién → entidad → motivo y, si ya terminó, la terminal con el
+   *  veredicto. Una estación vacía queda hueca: «—» si aún no se sabe, «No lo dijo» si no lo dijo. */
+  function trayecto(datos = {}, dudosos = [], { fin, vertical } = {}) {
+    const paradas = [['nombre', 'Quién'], ['entidad', 'Entidad'], ['motivo', 'Motivo']].map(([k, rotulo]) => {
+      const v = (datos || {})[k];
+      const vacia = !v || v === NO_DIJO;
+      const valor = vacia ? (v ? 'No lo dijo' : '—') : esc(v) +
+        (dudosos.includes(k) ? ` <span class="chip dudoso" title="${AVISO_DUDOSO}">dudoso</span>` : '');
+      return `<li class="estacion${vacia ? ' vacia' : ''}"><span class="parada" aria-hidden="true"></span><b>${rotulo}</b><span class="valor">${valor}</span></li>`;
+    });
+    if (fin) paradas.push(`<li class="estacion terminal"><span class="parada" aria-hidden="true"></span><b>Veredicto</b><span class="valor">${esc(fin.titulo)}</span></li>`);
+    return `<ol class="trayecto${vertical ? ' vertical' : ''}${fin ? ' cat-' + fin.clase : ''}" style="--n:${paradas.length}" aria-label="Lo que Rita averiguó">${paradas.join('')}</ol>`;
   }
 
   function notaDudosos(dudosos = []) {
@@ -66,23 +70,32 @@ const Veredicto = (() => {
       r.cambios === 0 ? 'sin cambios' : r.cambios === 1 ? '1 frase corregida' : r.cambios + ' frases corregidas'}.</p>`;
   }
 
-  /** Bloque principal: qué tipo de llamada fue y por qué. */
-  function bloque(c, { datos, dudosos, corregida, nombres } = {}) {
+  /** Título y línea (clase de color) del veredicto, con la corrección del usuario si la hay. */
+  function titular(c, corregida, nombres) {
     const etiqueta = corregida || c.etiqueta;
     const revisar = !corregida && c.revisar;
     const estafa = etiqueta === 'estafa';
-    const titulo = !revisar ? (TITULOS[etiqueta] || etiqueta) : estafa ? 'Posible estafa, sin confirmar' : 'Por revisar';
-    const tono = !revisar ? (TONO[etiqueta] || 'neutro') : estafa ? 'ambar' : 'neutro';
+    const titulo = !revisar ? (TITULOS[etiqueta] || (nombres || {})[etiqueta] || etiqueta)
+      : estafa ? 'Posible estafa, sin confirmar' : 'Por revisar';
+    return { titulo, clase: visible(c, corregida), revisar, etiqueta };
+  }
+
+  /** Bloque principal: qué tipo de llamada fue y por qué. */
+  function bloque(c, { datos, dudosos, corregida, nombres } = {}) {
+    const { titulo, clase, revisar, etiqueta } = titular(c, corregida, nombres);
     const detalle = !revisar ? razon(c)
       : `Rita no está segura. Lo más parecido es «${(nombres || {})[etiqueta] || TITULOS[etiqueta] || etiqueta}»; revisa la transcripción.`;
     const nombreEntidad = quien(datos, dudosos);
     const meta = corregida
       ? `Corregida por el usuario · el modelo dijo «${esc((nombres || {})[c.etiqueta] || c.etiqueta)}» con ${pct(c.confianza)} de confianza`
-      : `Confianza del modelo: ${pct(c.confianza)}`;
-    return `<div class="veredicto tono-${tono}">
-      <p class="veredicto-titulo">${esc(titulo)}</p>
-      ${corregida ? '' : `<p class="veredicto-razon">${esc(detalle)}</p>`}
-      <p class="veredicto-meta">${meta}${nombreEntidad ? ` · ${esc(nombreEntidad)}` : ''}</p>
+      : `<span class="conf">${pct(c.confianza)}</span> de confianza del modelo`;
+    return `<div class="veredicto cat-${clase}">
+      <span class="terminal" aria-hidden="true"></span>
+      <div>
+        <p class="veredicto-titulo">${esc(titulo)}</p>
+        ${corregida ? '' : `<p class="veredicto-razon">${esc(detalle)}</p>`}
+        <p class="veredicto-meta">${meta}${nombreEntidad ? ` · ${esc(nombreEntidad)}` : ''}</p>
+      </div>
     </div>`;
   }
 
@@ -135,7 +148,7 @@ const Veredicto = (() => {
 
   function barras(c, nombres, n = 4) {
     return `<div class="barras">${Object.entries(c.probabilidades).slice(0, n).map(([k, v]) =>
-      `<div class="barra"><span>${esc((nombres || {})[k] || k)}</span><div class="pista"><div style="width:${v * 100}%"></div></div><span>${pct(v)}</span></div>`).join('')}</div>`;
+      `<div class="barra cat-${k}"><span>${esc((nombres || {})[k] || k)}</span><div class="pista"><div style="width:${v * 100}%"></div></div><span>${pct(v)}</span></div>`).join('')}</div>`;
   }
 
   /** Etiqueta que se muestra en listas: la corregida, o «por revisar» si falta confianza. */
@@ -164,7 +177,7 @@ const Veredicto = (() => {
 
   const OJO = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
   const OJO_TACHADO = OJO + '<path d="M4 4l16 16"/>';
-  const icono = () => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ocultos ? OJO_TACHADO : OJO}</svg>`;
+  const icono = () => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ocultos ? OJO_TACHADO : OJO}</svg>`;
   const textoOjo = () => (ocultos ? 'Mostrar números' : 'Ocultar números');
 
   /** Botón que oculta o muestra todos los números de la pantalla. */
@@ -194,6 +207,6 @@ const Veredicto = (() => {
     pintarNumeros();
   });
 
-  return { bloque, revision, visible, pistas, barras, esc, quien, dato, notaDudosos, AVISO_DUDOSO,
+  return { bloque, titular, trayecto, revision, visible, pistas, barras, esc, quien, notaDudosos, AVISO_DUDOSO,
            TITULOS, resaltar, resaltarTurnos, notaResaltado, frases, numero, ojo, enmascarar };
 })();
